@@ -1,6 +1,6 @@
 import React from 'react'
 
-function Header() {
+function ClientHeader() {
   return (
     <div>
       
@@ -8,4 +8,4 @@ function Header() {
   )
 }
 
-export default Header
+export default ClientHeader
