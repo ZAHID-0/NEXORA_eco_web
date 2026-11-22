@@ -1,5 +1,3 @@
-import React from 'react'
-
 function SellerHeader() {
   return (
     <div>
