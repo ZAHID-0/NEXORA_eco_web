@@ -12,10 +12,10 @@ function StoreLayout({ store }: Props) {
   return (
     <div className='shadow-gray-800 shadow-md rounded-xl overflow-hidden'>
       <div className="bg-cover bg-center py-4 px-6 rounded-t-xl space-y-2" style={{ backgroundImage: `url(${store.banner})` }}>
-        <p className='text-[0.6rem] font-bold tracking-widest text-primary-light'>MAKE ROOM FOR GOOD THINGS</p>
+        <p className='text-[0.65rem] font-bold tracking-widest text-primary-light'>MAKE ROOM FOR GOOD THINGS</p>
         <h2 className='text-3xl text-white font-semibold'>Home is in the details</h2>
-        <p className='text-[0.6rem] font-semibold text-gray-300 max-w-80'>{store.description}</p>
-        <h4 className='bg-white text-gray-600 my-2 w-fit p-2 rounded-md text-[0.7rem] font-bold'>Explore {store.category}</h4>
+        <p className='text-xs font-medium text-gray-300 max-w-80'>{store.description}</p>
+        <h4 className='bg-white text-gray-700 my-2 w-fit px-3 py-1.5 rounded-md text-xs font-semibold'>Explore {store.category}</h4>
       </div>
       <div className='bg-white pt-0 pb-4 px-6 rounded-b-xl'>
         <div className='flex relative'>
