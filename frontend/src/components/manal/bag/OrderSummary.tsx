@@ -1,23 +1,25 @@
 import React from 'react';
 import { ArrowRight, Truck } from 'lucide-react';
-import { useCart } from '../../../contexts/manal/CartContext';
 
 interface OrderSummaryProps {
   onCheckout: () => void;
+  itemsSubtotal: number;
+  isFreeShipping: boolean;
+  shippingFee: number;
+  estimatedTotal: number;
+  amountUntilFreeShipping: number;
+  hasItems: boolean;
 }
 
-export const OrderSummary: React.FC<OrderSummaryProps> = ({ onCheckout }) => {
-  const {
-    itemsSubtotal,
-    isFreeShipping,
-    shippingFee,
-    estimatedTotal,
-    amountUntilFreeShipping,
-    items,
-  } = useCart();
-
-  const hasItems = items.length > 0;
-
+export const OrderSummary: React.FC<OrderSummaryProps> = ({
+  onCheckout,
+  itemsSubtotal,
+  isFreeShipping,
+  shippingFee,
+  estimatedTotal,
+  amountUntilFreeShipping,
+  hasItems,
+}) => {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-xs sticky top-24">
       <h3 className="text-lg font-bold text-gray-900 mb-5">

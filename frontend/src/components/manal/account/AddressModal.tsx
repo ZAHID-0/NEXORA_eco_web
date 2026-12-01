@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Address } from '../../../services/manal/authService';
 
@@ -15,31 +15,13 @@ export const AddressModal: React.FC<AddressModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const [label, setLabel] = useState('Home');
-  const [street, setStreet] = useState('');
-  const [city, setCity] = useState('');
-  const [postalCode, setPostalCode] = useState('');
-  const [country, setCountry] = useState('United States');
-  const [isDefault, setIsDefault] = useState(false);
+  const [label, setLabel] = useState(addressToEdit?.label || 'Home');
+  const [street, setStreet] = useState(addressToEdit?.street || '');
+  const [city, setCity] = useState(addressToEdit?.city || '');
+  const [postalCode, setPostalCode] = useState(addressToEdit?.postalCode || '');
+  const [country, setCountry] = useState(addressToEdit?.country || 'United States');
+  const [isDefault, setIsDefault] = useState(addressToEdit?.isDefault || false);
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (addressToEdit) {
-      setLabel(addressToEdit.label || 'Home');
-      setStreet(addressToEdit.street || '');
-      setCity(addressToEdit.city || '');
-      setPostalCode(addressToEdit.postalCode || '');
-      setCountry(addressToEdit.country || 'United States');
-      setIsDefault(addressToEdit.isDefault || false);
-    } else {
-      setLabel('Home');
-      setStreet('');
-      setCity('');
-      setPostalCode('');
-      setCountry('United States');
-      setIsDefault(false);
-    }
-  }, [addressToEdit, isOpen]);
 
   if (!isOpen) return null;
 

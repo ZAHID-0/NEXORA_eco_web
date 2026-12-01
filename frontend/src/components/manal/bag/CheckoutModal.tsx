@@ -1,24 +1,33 @@
 import React, { useState } from 'react';
 import { X, CreditCard, Banknote, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useCart } from '../../../contexts/manal/CartContext';
-import { useAuth } from '../../../contexts/manal/AuthContext';
+import type { User } from '../../../services/manal/authService';
+import type { CartItem } from './BagItem';
 import { orderService } from '../../../services/manal/orderService';
 
 interface CheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (orderId: string) => void;
+  items: CartItem[];
+  user?: User | null;
+  itemsSubtotal: number;
+  shippingFee: number;
+  estimatedTotal: number;
+  clearCart: () => void;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  items,
+  user = null,
+  itemsSubtotal,
+  shippingFee,
+  estimatedTotal,
+  clearCart,
 }) => {
-  const { items, itemsSubtotal, shippingFee, estimatedTotal, clearCart } = useCart();
-  const { user } = useAuth();
-
   const savedAddresses = user?.addresses || [];
   const defaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
 
@@ -37,15 +46,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     e.preventDefault();
     setIsPlacing(true);
 
-    let deliveryAddress = '';
-    if (selectedAddressId !== 'new') {
-      const addr = savedAddresses.find((a) => a.id === selectedAddressId);
-      deliveryAddress = addr
-        ? `${addr.street}, ${addr.city} ${addr.postalCode}, ${addr.country}`
+    const selectedAddress = savedAddresses.find((address) => address.id === selectedAddressId);
+    const deliveryAddress = selectedAddressId === 'new'
+      ? `${newStreet}, ${newCity} ${newPostal}, United States`
+      : selectedAddress
+        ? `${selectedAddress.street}, ${selectedAddress.city} ${selectedAddress.postalCode}, ${selectedAddress.country}`
         : '18 Wythe Avenue, Apt 4B, Brooklyn, NY 11249';
-    } else {
-      deliveryAddress = `${newStreet}, ${newCity} ${newPostal}, United States`;
-    }
 
     // Group items for creation
     const firstItem = items[0];

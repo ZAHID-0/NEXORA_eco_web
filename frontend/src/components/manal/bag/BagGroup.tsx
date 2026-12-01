@@ -1,6 +1,13 @@
 import React from 'react';
-import type { StoreCartGroup } from '../../../contexts/manal/CartContext';
-import BagItem from './BagItem';
+import BagItem, { type CartItem } from './BagItem';
+
+interface StoreCartGroup {
+  storeId: string;
+  storeName: string;
+  storeBadge: string;
+  items: CartItem[];
+  subtotal: number;
+}
 
 interface BagGroupProps {
   group: StoreCartGroup;

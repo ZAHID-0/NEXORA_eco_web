@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../../../contexts/manal/AuthContext';
+import { authService } from '../../../services/manal/authService';
 
 export const LoginForm: React.FC = () => {
-  const { login } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -25,7 +24,7 @@ export const LoginForm: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    const result = await login(email.trim(), password);
+    const result = authService.login(email.trim(), password);
     setIsSubmitting(false);
 
     if (result.success) {
@@ -44,7 +43,7 @@ export const LoginForm: React.FC = () => {
     setEmail(demoEmail);
     setPassword(demoPass);
     setIsSubmitting(true);
-    const result = await login(demoEmail, demoPass);
+    const result = authService.login(demoEmail, demoPass);
     setIsSubmitting(false);
     if (result.success) {
       toast.success(`Logged in as ${demoEmail.includes('seller') ? 'Seller' : 'Shopper'}!`);

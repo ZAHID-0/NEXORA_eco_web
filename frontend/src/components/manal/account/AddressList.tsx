@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Plus, Check, Edit2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../../../contexts/manal/AuthContext';
-import type { Address } from '../../../services/manal/authService';
+import { authService, type Address } from '../../../services/manal/authService';
 import AddressModal from './AddressModal';
 
 export const AddressList: React.FC = () => {
-  const { user, addAddress, updateAddress, deleteAddress, setDefaultAddress } = useAuth();
+  const [user, setUser] = useState(() => authService.getCurrentUser());
   const addresses = user?.addresses || [];
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -23,25 +22,31 @@ export const AddressList: React.FC = () => {
   };
 
   const handleSave = async (data: Omit<Address, 'id'>, id?: string) => {
+    if (!user) return;
     if (id) {
-      const ok = await updateAddress(id, data);
+      const ok = authService.updateAddress(user.id, id, data);
       if (ok) toast.success('Address updated!');
     } else {
-      const ok = await addAddress(data);
-      if (ok) toast.success('Address added!');
+      const added = authService.addAddress(user.id, data);
+      if (added) toast.success('Address added!');
     }
+    setUser(authService.getCurrentUser());
   };
 
   const handleDelete = async (id: string) => {
+    if (!user) return;
     if (confirm('Are you sure you want to delete this address?')) {
-      const ok = await deleteAddress(id);
+      const ok = authService.deleteAddress(user.id, id);
       if (ok) toast.success('Address deleted.');
+      setUser(authService.getCurrentUser());
     }
   };
 
   const handleSetDefault = async (id: string) => {
-    const ok = await setDefaultAddress(id);
+    if (!user) return;
+    const ok = authService.setDefaultAddress(user.id, id);
     if (ok) toast.success('Default address updated!');
+    setUser(authService.getCurrentUser());
   };
 
   return (
@@ -135,12 +140,15 @@ export const AddressList: React.FC = () => {
         })}
       </div>
 
-      <AddressModal
-        isOpen={isModalOpen}
-        addressToEdit={addressToEdit}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSave}
-      />
+      {isModalOpen && (
+        <AddressModal
+          key={addressToEdit?.id || 'new'}
+          isOpen={isModalOpen}
+          addressToEdit={addressToEdit}
+          onClose={() => setIsModalOpen(false)}
+          onSave={handleSave}
+        />
+      )}
     </div>
   );
 };

@@ -1,41 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../../../contexts/manal/AuthContext';
+import { authService } from '../../../services/manal/authService';
 
 export const ProfileForm: React.FC = () => {
-  const { user, updateProfile } = useAuth();
+  const user = authService.getCurrentUser();
 
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [firstName, setFirstName] = useState(user?.name.split(' ')[0] || '');
+  const [lastName, setLastName] = useState(user?.name.split(' ').slice(1).join(' ') || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      const parts = (user.name || '').split(' ');
-      setFirstName(parts[0] || '');
-      setLastName(parts.slice(1).join(' ') || '');
-      setEmail(user.email || '');
-      setPhone(user.phone || '');
-    }
-  }, [user]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
-    const success = await updateProfile({
+    const updatedUser = user && authService.updateProfile(user.id, {
       name: fullName,
       email: email.trim(),
       phone: phone.trim(),
     });
     setIsSaving(false);
 
-    if (success) {
+    if (updatedUser) {
       toast.success('Profile details updated successfully!');
     } else {
-      toast.error('Failed to update profile.');
+      toast.error('No saved account is available to update.');
     }
   };
 

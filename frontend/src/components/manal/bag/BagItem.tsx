@@ -1,6 +1,20 @@
 import React from 'react';
 import { Heart, Trash2, Minus, Plus } from 'lucide-react';
-import type { CartItem } from '../../../contexts/manal/CartContext';
+
+export interface CartItem {
+  id: string;
+  productId: string;
+  name: string;
+  storeId: string;
+  storeName: string;
+  storeBadge?: string;
+  price: number;
+  oldPrice?: number | null;
+  quantity: number;
+  image: string;
+  variant?: string;
+  shippingNote?: string;
+}
 
 interface BagItemProps {
   item: CartItem;

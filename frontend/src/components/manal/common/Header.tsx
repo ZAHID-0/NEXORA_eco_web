@@ -1,17 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Moon, Sun, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
-import { useAuth } from '../../../contexts/manal/AuthContext';
-import { useCart } from '../../../contexts/manal/CartContext';
+import type { User } from '../../../services/manal/authService';
 import NavTabs from './NavTabs';
 
 interface HeaderProps {
   showTabs?: boolean;
+  user?: User | null;
+  cartCount?: number;
+  onLogout?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ showTabs = true }) => {
-  const { user, isAuthenticated, logout } = useAuth();
-  const { totalCount } = useCart();
+export const Header: React.FC<HeaderProps> = ({
+  showTabs = true,
+  user = null,
+  cartCount = 0,
+  onLogout,
+}) => {
+  const isAuthenticated = Boolean(user);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -102,9 +108,9 @@ export const Header: React.FC<HeaderProps> = ({ showTabs = true }) => {
             >
               <div className="relative">
                 <ShoppingBag size={18} className="text-gray-700 group-hover:text-primary transition-colors" />
-                {totalCount > 0 && (
+                {cartCount > 0 && (
                   <span className="absolute -top-1.5 -right-2 bg-primary text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white">
-                    {totalCount}
+                    {cartCount}
                   </span>
                 )}
               </div>
@@ -175,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({ showTabs = true }) => {
                       <button
                         type="button"
                         onClick={() => {
-                          logout();
+                          onLogout?.();
                           setIsUserMenuOpen(false);
                           navigate('/login');
                         }}

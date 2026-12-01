@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../../../contexts/manal/AuthContext';
+import { authService } from '../../../services/manal/authService';
 
 export const SecurityCard: React.FC = () => {
-  const { user, updatePassword } = useAuth();
+  const user = authService.getCurrentUser();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -27,7 +27,13 @@ export const SecurityCard: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    const result = await updatePassword(currentPassword, newPassword);
+    const result = !user
+      ? { success: false, error: 'No saved account is available.' }
+      : user.password && user.password !== currentPassword
+        ? { success: false, error: 'Current password is incorrect.' }
+        : authService.updatePassword(user.id, newPassword)
+          ? { success: true }
+          : { success: false, error: 'Failed to update password.' };
     setIsSubmitting(false);
 
     if (result.success) {

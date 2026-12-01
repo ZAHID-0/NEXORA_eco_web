@@ -1,32 +1,21 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
 import { Package, User } from 'lucide-react';
-import { orderService } from '../../../services/manal/orderService';
-import { useAuth } from '../../../contexts/manal/AuthContext';
 
-export const AccountSidebar: React.FC = () => {
-  const { user } = useAuth();
-  const orders = orderService.getOrders(user?.id);
-  const activeOrdersCount = orders.filter((o) => o.status === 'in_transit' || o.status === 'processing').length;
+interface AccountSidebarProps {
+  activePage: 'orders' | 'profile'
+  activeOrdersCount: number
+}
 
+export const AccountSidebar: React.FC<AccountSidebarProps> = ({ activePage, activeOrdersCount }) => {
   return (
-    <aside className="w-full lg:w-64 shrink-0 flex flex-col justify-between gap-8">
+    <aside className="flex min-h-[calc(100vh-56px)] w-full shrink-0 flex-col justify-between border-r border-gray-200 bg-white px-3 py-6 md:w-[210px]">
       <div>
         <h3 className="text-[11px] font-bold text-gray-400 tracking-wider uppercase mb-3 px-3">
           Account Menu
         </h3>
 
         <nav className="space-y-1">
-          <NavLink
-            to="/account/orders"
-            className={({ isActive }) =>
-              `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                isActive
-                  ? 'bg-blue-50 text-primary'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-              }`
-            }
-          >
+          <div className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activePage === 'orders' ? 'bg-blue-50 text-primary' : 'text-gray-600'}`}>
             <div className="flex items-center gap-2.5">
               <Package size={17} className="text-current" />
               <span>My orders</span>
@@ -36,22 +25,12 @@ export const AccountSidebar: React.FC = () => {
                 {activeOrdersCount}
               </span>
             )}
-          </NavLink>
+          </div>
 
-          <NavLink
-            to="/account"
-            end
-            className={({ isActive }) =>
-              `flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                isActive
-                  ? 'bg-blue-50 text-primary'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-              }`
-            }
-          >
+          <div className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activePage === 'profile' ? 'bg-blue-50 text-primary' : 'text-gray-600'}`}>
             <User size={17} className="text-current" />
             <span>Personal details</span>
-          </NavLink>
+          </div>
         </nav>
       </div>
 

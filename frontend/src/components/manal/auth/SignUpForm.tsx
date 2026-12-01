@@ -2,11 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../../../contexts/manal/AuthContext';
+import { authService } from '../../../services/manal/authService';
 import RoleChoice from './RoleChoice';
 
 export const SignUpForm: React.FC = () => {
-  const { register } = useAuth();
   const navigate = useNavigate();
 
   const [role, setRole] = useState<'shopper' | 'seller'>('shopper');
@@ -54,7 +53,7 @@ export const SignUpForm: React.FC = () => {
 
     setIsSubmitting(true);
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
-    const result = await register({
+    const result = authService.register({
       name: fullName,
       email: email.trim(),
       password,
