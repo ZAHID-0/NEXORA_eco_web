@@ -1,19 +1,15 @@
 import './App.css'
-import Home from './pages/client/zahid/Home'
-import Product from './pages/client/zahid/Product'
-import Shop from './pages/client/zahid/Shop'
-import Store from './pages/client/zahid/Store'
-import Stores from './pages/client/zahid/Stores'
+import Account from './pages/client/manal/Account'
+import Bag from './pages/client/manal/Bag'
+import Orders from './pages/client/manal/Orders'
+import Login from './pages/auth/manal/Login'
+import SignUp from './pages/auth/manal/SignUp'
+
+
 
 function App() {
-
   
-  return (
-    <div className='min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500'>
-      <Home />
-      
-    </div>
-  )
+  return <Account />
 }
 
 export default App
