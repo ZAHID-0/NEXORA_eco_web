@@ -1,0 +1,25 @@
+.seller-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f6f8fc;
+}
+
+.seller-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+}
+
+.seller-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.seller-nav-scroll {
+  scrollbar-width: none;
+}
+
+.seller-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
