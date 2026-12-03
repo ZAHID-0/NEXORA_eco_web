@@ -1,83 +1,103 @@
-import { useState } from 'react'
-import ClientHeader from '../../../layouts/ClientHeader'
-import Footer from '../../../layouts/Footer'
-import storesData from "../../../data/zahid/stores.json"
-import productsData from "../../../data/zahid/products.json"
-import type { Store as StoreType } from "../../../components/zahid/StoreCard"
-import type { Product } from '../../../components/zahid/ProductCard'
-import StoreLayout from '../../../components/zahid/StoreLayout'
-import ProductCard from '../../../components/zahid/ProductCard'
+import { useState } from 'react';
+import { products, stores } from '../../../data/zahid/catalog';
+import CategoryPills from '../../../components/zahid/common/CategoryPills';
+import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
+import Pagination from '../../../components/zahid/common/Pagination';
+import ProductGrid from '../../../components/zahid/common/ProductGrid';
+import StoreLayout from '../../../components/zahid/stores/StoreLayout';
+import type { StoreTab } from '../../../types/zahid';
 
-function Store() {
-  const stores = storesData as StoreType[];
-  const products = productsData as Product[];
+const categories = ['All', 'Home', 'Fashion', 'Tech', 'Beauty', 'Shoes'];
+const tabs: StoreTab[] = ['Products', 'About', 'Shipping'];
+const productsPerPage = 8;
+
+function StorePage() {
   const store = stores[0];
+  const [activeTab, setActiveTab] = useState<StoreTab>('Products');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [page, setPage] = useState(1);
 
-  const [activeTab, setActiveTab] = useState<string>('Products');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [page, setPage] = useState<number>(1);
+  const filteredProducts = products.filter((product) =>
+    product.storeId === store?.id
+    && (selectedCategory === 'All' || product.category.toLowerCase() === selectedCategory.toLowerCase()),
+  );
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / productsPerPage));
+  const currentPage = Math.min(page, totalPages);
+  const pageProducts = filteredProducts.slice(
+    (currentPage - 1) * productsPerPage,
+    currentPage * productsPerPage,
+  );
 
-  const categories = ['All', 'Home', 'Fashion', 'Tech', 'Beauty', 'Shoes'];
-  const perPage = 8;
+  function selectCategory(category: string) {
+    setSelectedCategory(category);
+    setPage(1);
+  }
 
-  const filteredProducts = products.filter((product) => selectedCategory === 'All' || product.category.toLowerCase() === selectedCategory.toLowerCase());
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / perPage));
-  const shownProducts = filteredProducts.slice((page - 1) * perPage, page * perPage);
+  if (!store) {
+    return (
+      <MarketplacePage>
+        <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">No sample stores are available.</p>
+      </MarketplacePage>
+    );
+  }
 
   return (
-    <div className='min-h-screen w-full flex flex-col bg-background'>
-      <ClientHeader />
-      <main className='px-20 mb-18 flex-1'>
-        <p className='my-4 text-sm text-gray-500'>Home / Stores / <span className='font-semibold text-gray-800'>{store.name}</span></p>
-        <StoreLayout store={store} />
+    <MarketplacePage>
+      <p className="my-4 text-sm text-gray-500">
+        Home / Stores / <span className="font-semibold text-gray-800">{store.name}</span>
+      </p>
+      <StoreLayout store={store} />
 
-        <div className='flex gap-2 border-b border-gray-200 mt-8 mb-6'>
-          {['Products', 'About', 'Shipping'].map((tab) => (
-            <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 text-sm font-semibold cursor-pointer ${activeTab === tab ? 'text-primary bg-white rounded-t-lg border border-b-0 border-gray-200' : 'text-gray-500 hover:text-gray-800'}`}>{tab}</button>
-          ))}
-        </div>
+      <nav aria-label="Store details" className="mb-6 mt-8 flex gap-2 border-b border-gray-200">
+        {tabs.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            aria-pressed={activeTab === tab}
+            onClick={() => setActiveTab(tab)}
+            className={`rounded-t-lg px-4 py-2 text-sm font-semibold ${
+              activeTab === tab
+                ? 'border border-b-0 border-gray-200 bg-white text-primary'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </nav>
 
-        {activeTab === 'Products' && (
-          <>
-            <ul className="flex flex-wrap gap-3 font-semibold text-sm items-center my-6">
-              {categories.map((cat) => (
-                <li key={cat} onClick={() => { setSelectedCategory(cat); setPage(1); }} className={`hover:text-primary hover:cursor-pointer px-4 py-2 bg-white rounded-full border-2 ${selectedCategory === cat ? 'text-primary border-primary' : 'border-gray-200'}`}>{cat}</li>
-              ))}
-            </ul>
+      {activeTab === 'Products' && (
+        <section>
+          <CategoryPills
+            categories={categories}
+            selectedCategory={selectedCategory}
+            onSelect={selectCategory}
+          />
+          {pageProducts.length > 0
+            ? <ProductGrid products={pageProducts} />
+            : <p className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">No products in this category.</p>}
+          {filteredProducts.length > productsPerPage && (
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setPage} />
+          )}
+        </section>
+      )}
 
-            <div className='grid grid-cols-4 gap-5 my-4'>
-              {shownProducts.map((product) => (<ProductCard key={product.id} product={product} />))}
-            </div>
+      {activeTab === 'About' && (
+        <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-6">
+          <h2 className="text-lg font-bold text-gray-800">About {store.name}</h2>
+          <p className="text-sm text-gray-600">{store.description}</p>
+          <p className="text-xs font-semibold text-gray-500">Location: {store.city} · Category: {store.category}</p>
+        </section>
+      )}
 
-            <div className='flex items-center justify-center gap-2 mt-10'>
-              <button onClick={() => setPage((p) => Math.max(1, p - 1))} className='px-3 py-1.5 text-xs font-semibold bg-white border border-gray-200 rounded-lg text-gray-600 hover:border-primary cursor-pointer'>Previous</button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-                <button key={num} onClick={() => setPage(num)} className={`w-8 h-8 text-xs rounded-lg cursor-pointer ${page === num ? 'font-bold bg-primary text-white' : 'font-semibold bg-white border border-gray-200 text-gray-700 hover:border-primary'}`}>{num}</button>
-              ))}
-              <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className='px-3 py-1.5 text-xs font-semibold bg-white border border-gray-200 rounded-lg text-gray-600 hover:border-primary cursor-pointer'>Next</button>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'About' && (
-          <div className='bg-white rounded-xl border border-gray-200 p-6 space-y-3'>
-            <h3 className='text-lg font-bold text-gray-800'>About {store.name}</h3>
-            <p className='text-sm text-gray-600'>{store.description}</p>
-            <p className='text-xs font-semibold text-gray-500'>Location: {store.city} · Category: {store.category}</p>
-          </div>
-        )}
-
-        {activeTab === 'Shipping' && (
-          <div className='bg-white rounded-xl border border-gray-200 p-6 space-y-3'>
-            <h3 className='text-lg font-bold text-gray-800'>Shipping &amp; Returns</h3>
-            <p className='text-sm text-gray-600'>{store.shipping ?? 'Ships in 2-4 business days across Morocco.'}</p>
-            <p className='text-xs font-semibold text-gray-500'>Orders are packed directly by {store.name} in {store.city}.</p>
-          </div>
-        )}
-      </main>
-      <Footer />
-    </div>
-  )
+      {activeTab === 'Shipping' && (
+        <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-6">
+          <h2 className="text-lg font-bold text-gray-800">Shipping &amp; Returns</h2>
+          <p className="text-sm text-gray-600">{store.shipping ?? 'Shipping information will be provided by the store.'}</p>
+        </section>
+      )}
+    </MarketplacePage>
+  );
 }
 
-export default Store
+export default StorePage;

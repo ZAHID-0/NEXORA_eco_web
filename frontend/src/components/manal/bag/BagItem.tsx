@@ -1,27 +1,6 @@
 import React from 'react';
 import { Heart, Trash2, Minus, Plus } from 'lucide-react';
-
-export interface CartItem {
-  id: string;
-  productId: string;
-  name: string;
-  storeId: string;
-  storeName: string;
-  storeBadge?: string;
-  price: number;
-  oldPrice?: number | null;
-  quantity: number;
-  image: string;
-  variant?: string;
-  shippingNote?: string;
-}
-
-interface BagItemProps {
-  item: CartItem;
-  onUpdateQuantity: (delta: number) => void;
-  onRemove: () => void;
-  onSaveForLater: () => void;
-}
+import type { BagItemProps } from '../../../types/manal';
 
 export const BagItem: React.FC<BagItemProps> = ({
   item,

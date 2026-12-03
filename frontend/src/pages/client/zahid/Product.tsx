@@ -1,130 +1,173 @@
-import { useState } from 'react'
-import { Check, Heart, MoveRight, ShoppingBag, Truck } from 'lucide-react'
-import ClientHeader from '../../../layouts/ClientHeader'
-import Footer from '../../../layouts/Footer'
-import productsData from "../../../data/zahid/products.json"
-import storesData from "../../../data/zahid/stores.json"
-import ProductCard from '../../../components/zahid/ProductCard'
-import type { Product as ProductType } from '../../../components/zahid/ProductCard'
-import type { Store } from '../../../components/zahid/StoreCard'
+import { useState } from 'react';
+import { Check, Heart, ShoppingBag, Truck } from 'lucide-react';
+import { products, stores } from '../../../data/zahid/catalog';
+import productPlaceholder from '../../../assets/placeholders/product.svg';
+import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
+import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
+import ProductGrid from '../../../components/zahid/common/ProductGrid';
 
-function Product() {
-  const products = productsData as ProductType[];
-  const stores = storesData as Store[];
+function ProductPage() {
   const product = products[0];
-  const store = stores.find((s) => s.id === product.storeId) ?? stores[0];
-  const moreFromStore = products.filter((p) => p.id !== product.id).slice(0, 4);
-  const discount = product.oldPrice ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100) : null;
+  const store = stores.find((entry) => entry.id === product?.storeId);
+  const { favoriteProductIds, toggleFavorite, addToCart } = useMarketplace();
+  const relatedProducts = products
+    .filter((entry) => entry.storeId === product?.storeId && entry.id !== product?.id)
+    .slice(0, 4);
+  const [selectedColor, setSelectedColor] = useState(product?.colors[0] ?? '');
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState(false);
+  const isFavorite = product ? favoriteProductIds.includes(product.id) : false;
+  const discount = product?.oldPrice
+    ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
+    : null;
 
-  const [selectedThumb, setSelectedThumb] = useState<number>(0);
-  const [selectedColor, setSelectedColor] = useState<string>(product.colors[0] ?? '');
-  const [quantity, setQuantity] = useState<number>(1);
-  const [liked, setLiked] = useState<boolean>(false);
-  const [added, setAdded] = useState<boolean>(false);
+  if (!product || !store) {
+    return (
+      <MarketplacePage>
+        <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
+          Product details are not available in the sample data.
+        </p>
+      </MarketplacePage>
+    );
+  }
 
-  const handleAddToBag = () => {
+  function handleAddToCart() {
+    addToCart(product.id, quantity, selectedColor);
     setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
-  };
+    window.setTimeout(() => setAdded(false), 1500);
+  }
 
   return (
-    <div className='min-h-screen w-full flex flex-col bg-background'>
-      <ClientHeader />
-      <main className='px-20 mb-18 flex-1'>
-        <p className='my-4 text-sm text-gray-500'>Home / {product.category} / <span className='font-semibold text-gray-800'>{product.name}</span></p>
+    <MarketplacePage>
+      <p className="my-4 text-sm text-gray-500">
+        Home / {product.category} / <span className="font-semibold text-gray-800">{product.name}</span>
+      </p>
 
-        <div className='grid grid-cols-2 gap-10 my-6 items-start'>
+      <section className="my-6 grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
+        <div className="aspect-square overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <img
+            src={product.image}
+            alt={product.name}
+            onError={(event) => { event.currentTarget.src = productPlaceholder; }}
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="space-y-5">
           <div>
-            <div className='bg-white rounded-2xl overflow-hidden border border-gray-200 aspect-square'>
-              <img src={product.image} alt={product.name} className='w-full h-full object-cover' />
-            </div>
-
-            <div className='flex gap-3 mt-4'>
-              {[0, 1, 2].map((index) => (
-                <div key={index} onClick={() => setSelectedThumb(index)} className={`w-20 h-20 rounded-xl overflow-hidden bg-white cursor-pointer ${selectedThumb === index ? 'border-2 border-primary' : 'border border-gray-200'}`}>
-                  <img src={product.image} alt={product.name} className='w-full h-full object-cover' />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className='space-y-5'>
-            <div>
-              <p className='text-xs font-bold text-primary tracking-widest uppercase'>{product.category} · {store.name}</p>
-              <h1 className='text-3xl font-bold text-gray-900 mt-1'>{product.name}</h1>
-            </div>
-
-            <div className='flex items-center gap-3'>
-              <span className='text-2xl font-bold text-gray-900'>{product.price} Mad</span>
-              {product.oldPrice && <span className='text-sm line-through text-gray-400 font-semibold'>{product.oldPrice} Mad</span>}
-              {discount && <span className='bg-green-100 text-green-700 text-xs font-bold px-2.5 py-0.5 rounded-full'>Save {discount}%</span>}
-            </div>
-
-            <p className='text-sm text-gray-600 leading-relaxed'>{product.description}</p>
-
-            {product.colors.length > 0 && (
-              <div>
-                <p className='text-xs font-bold text-gray-800 mb-2'>Color: <span className='font-semibold text-gray-500'>{selectedColor}</span></p>
-                <div className='flex items-center gap-3'>
-                  {product.colors.map((color) => (
-                    <span key={color} title={color} onClick={() => setSelectedColor(color)} className={`w-7 h-7 rounded-full border border-gray-300 cursor-pointer ${selectedColor === color ? 'ring-2 ring-primary ring-offset-2' : ''}`} style={{ backgroundColor: color.toLowerCase() }} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <p className='flex items-center gap-2 text-xs font-semibold text-green-700'>
-              <span className='w-2 h-2 rounded-full bg-green-600 inline-block' />
-              {product.stock > 0 ? `In stock (${product.stock}) · ships in 1-2 business days` : 'Out of stock'}
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">
+              {product.category} · {store.name}
             </p>
+            <h1 className="mt-1 text-3xl font-bold text-gray-900">{product.name}</h1>
+          </div>
 
-            <div className='flex items-center gap-3'>
-              <div className='flex items-center bg-white border border-gray-200 rounded-lg h-11'>
-                <button onClick={() => setQuantity((q) => Math.max(1, q - 1))} className='px-3 text-gray-600 font-bold hover:text-gray-900 cursor-pointer'>-</button>
-                <span className='px-4 text-sm font-bold text-gray-800'>{quantity}</span>
-                <button onClick={() => setQuantity((q) => Math.min(product.stock || 1, q + 1))} className='px-3 text-gray-600 font-bold hover:text-gray-900 cursor-pointer'>+</button>
+          <div className="flex items-center gap-3">
+            <span className="text-2xl font-bold text-gray-900">{product.price} Mad</span>
+            {product.oldPrice && <span className="text-sm font-semibold text-gray-400 line-through">{product.oldPrice} Mad</span>}
+            {discount !== null && <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700">Save {discount}%</span>}
+          </div>
+
+          <p className="text-sm leading-relaxed text-gray-600">{product.description}</p>
+
+          {product.colors.length > 0 && (
+            <fieldset>
+              <legend className="mb-2 text-xs font-bold text-gray-800">
+                Color: <span className="font-semibold text-gray-500">{selectedColor}</span>
+              </legend>
+              <div className="flex items-center gap-3">
+                {product.colors.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    title={color}
+                    aria-label={`Select ${color}`}
+                    aria-pressed={selectedColor === color}
+                    onClick={() => setSelectedColor(color)}
+                    className={`h-7 w-7 rounded-full border border-gray-300 ${
+                      selectedColor === color ? 'ring-2 ring-primary ring-offset-2' : ''
+                    }`}
+                    style={{ backgroundColor: color.toLowerCase() }}
+                  />
+                ))}
               </div>
+            </fieldset>
+          )}
 
-              <button onClick={handleAddToBag} className={`flex-1 text-white font-bold text-sm h-11 rounded-lg flex items-center justify-center gap-2 cursor-pointer ${added ? 'bg-green-600' : 'bg-primary hover:bg-primary-dark'}`}>
-                <ShoppingBag size={16} /> {added ? 'Added to bag!' : `Add to bag · ${product.price * quantity} Mad`}
+          <p className={`flex items-center gap-2 text-xs font-semibold ${product.stock > 0 ? 'text-green-700' : 'text-rose-600'}`}>
+            <span className={`inline-block h-2 w-2 rounded-full ${product.stock > 0 ? 'bg-green-600' : 'bg-rose-600'}`} />
+            {product.stock > 0 ? `In stock (${product.stock})` : 'Out of stock'}
+          </p>
+
+          <div className="space-y-2">
+            <div className="flex gap-3">
+              <div className="flex h-11 items-center rounded-lg border border-gray-200 bg-white">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  disabled={quantity <= 1}
+                  onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                  className="px-3 font-bold text-gray-600 disabled:opacity-40"
+                >
+                  −
+                </button>
+                <span className="px-2 text-sm font-bold text-gray-800" aria-live="polite">{quantity}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  disabled={quantity >= product.stock}
+                  onClick={() => setQuantity((current) => Math.min(product.stock, current + 1))}
+                  className="px-3 font-bold text-gray-600 disabled:opacity-40"
+                >
+                  +
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={product.stock === 0}
+                onClick={handleAddToCart}
+                className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-lg text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
+                  added ? 'bg-green-600' : 'bg-primary hover:bg-primary-dark'
+                }`}
+              >
+                <ShoppingBag size={16} /> {added ? 'Added to bag' : `Add to bag · ${product.price * quantity} Mad`}
               </button>
-
-              <button onClick={() => setLiked(!liked)} className='w-11 h-11 bg-white border border-gray-200 rounded-lg flex items-center justify-center text-gray-600 hover:text-red-500 cursor-pointer'>
-                <Heart size={18} className={liked ? 'fill-red-500 text-red-500' : ''} />
+              <button
+                type="button"
+                onClick={() => toggleFavorite(product.id)}
+                aria-label={isFavorite ? `Remove ${product.name} from favorites` : `Add ${product.name} to favorites`}
+                aria-pressed={isFavorite}
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white"
+              >
+                <Heart size={18} className={isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-500'} />
               </button>
             </div>
+          </div>
 
-            <div className='space-y-2 pt-2 text-xs font-semibold text-gray-600'>
-              <p className='flex items-center gap-2'><Truck size={15} className='text-gray-400' /> Free delivery over 300 Mad · arrives in 3-5 days</p>
-              <p className='flex items-center gap-2'><Check size={15} className='text-gray-400' /> Protected by Nexora buyer support</p>
-            </div>
+          <div className="space-y-2 pt-2 text-xs font-semibold text-gray-600">
+            <p className="flex items-center gap-2"><Truck size={15} className="text-gray-400" /> Shipping details are supplied by the store.</p>
+            <p className="flex items-center gap-2"><Check size={15} className="text-gray-400" /> Protected by Nexora buyer support.</p>
+          </div>
 
-            <div className='bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                <img src={store.logo} alt={store.name} className='w-11 h-11 rounded-lg object-cover border border-gray-100' />
-                <div>
-                  <h4 className='text-sm font-bold text-gray-900'>Sold by {store.name}</h4>
-                  <p className='text-xs text-gray-500 font-medium'>Independent shop · {store.city}</p>
-                </div>
+          <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex items-center gap-3">
+              <img src={store.logo} alt="" className="h-11 w-11 rounded-lg border border-gray-100 object-cover" />
+              <div>
+                <h2 className="text-sm font-bold text-gray-900">Sold by {store.name}</h2>
+                <p className="text-xs font-medium text-gray-500">Independent shop · {store.city}</p>
               </div>
-              <span className='text-xs font-bold text-primary flex items-center gap-1 cursor-pointer hover:underline'>Visit store <MoveRight size={14} /></span>
             </div>
           </div>
         </div>
+      </section>
 
-        <div className='mt-14'>
-          <div className='flex items-center justify-between mb-4'>
-            <h2 className='text-gray-800 font-bold text-xl'>More from {store.name}</h2>
-            <span className='text-xs font-bold text-primary flex items-center gap-1 cursor-pointer hover:underline'>Visit store <MoveRight size={14} /></span>
-          </div>
-          <div className='grid grid-cols-4 gap-5'>
-            {moreFromStore.map((item) => (<ProductCard key={item.id} product={item} />))}
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </div>
-  )
+      {relatedProducts.length > 0 && (
+        <section className="mt-14">
+          <h2 className="mb-4 text-xl font-bold text-gray-800">More from {store.name}</h2>
+          <ProductGrid products={relatedProducts} />
+        </section>
+      )}
+    </MarketplacePage>
+  );
 }
 
-export default Product
+export default ProductPage;

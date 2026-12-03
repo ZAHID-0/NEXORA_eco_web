@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Moon, ShoppingBag, Store } from 'lucide-react'
 import logoMark from '../../../assets/logo/logo-mark.svg'
-import users from '../../../data/manal/users.json'
 
-const roles = [...new Set(users.map((user) => user.role))]
+const roles = ['shopper', 'seller'] as const
 const benefits = [
   'Keep track of every delivery',
   'Save products and independent stores',
@@ -11,16 +10,14 @@ const benefits = [
 ]
 
 function SignUp() {
-  const demoUser = users[0]
-  const [role, setRole] = useState(demoUser.role)
+  const [role, setRole] = useState<(typeof roles)[number]>('shopper')
   const [submitted, setSubmitted] = useState(false)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
+    // TODO: Call the registration service when the backend is connected.
   }
-
-  const [firstName, ...lastNameParts] = demoUser.name.split(' ')
 
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-gray-900">
@@ -93,11 +90,11 @@ function SignUp() {
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1.5 text-[11px] font-semibold">
                 First name
-                <input name="firstName" defaultValue={firstName} required className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
+                <input name="firstName" required className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
               </label>
               <label className="space-y-1.5 text-[11px] font-semibold">
                 Last name
-                <input name="lastName" defaultValue={lastNameParts.join(' ')} required className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
+                <input name="lastName" required className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
               </label>
             </div>
             <label className="block space-y-1.5 text-[11px] font-semibold">
@@ -116,8 +113,8 @@ function SignUp() {
             <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-semibold text-white shadow-[0_4px_10px_rgba(37,99,235,0.25)] hover:bg-blue-700">
               Create account <ArrowRight size={14} />
             </button>
-            {submitted && <p role="status" className="text-center text-xs text-emerald-700">Your {role} account details are ready.</p>}
-            <p className="text-center text-[10px] text-gray-500">Your details stay yours. We never sell personal information.</p>
+            {submitted && <p role="status" className="text-center text-xs text-gray-600">Account creation is a visual preview. No account data is saved.</p>}
+            <p className="text-center text-[10px] text-gray-500">Account creation will be available when the backend is connected.</p>
           </form>
         </section>
       </main>

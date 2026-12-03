@@ -1,13 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { authService } from '../../../services/manal/authService';
 import RoleChoice from './RoleChoice';
 
 export const SignUpForm: React.FC = () => {
-  const navigate = useNavigate();
-
   const [role, setRole] = useState<'shopper' | 'seller'>('shopper');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -15,69 +10,19 @@ export const SignUpForm: React.FC = () => {
   const [password, setPassword] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-
-    if (!firstName.trim() || !lastName.trim()) {
-      setError('Please enter your first and last name.');
-      return;
-    }
-
-    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
-      setError('Please provide a valid email address.');
-      return;
-    }
-
-    // Password rules: 8+ characters, one capital, one number
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
-      return;
-    }
-    if (!/[A-Z]/.test(password)) {
-      setError('Password must contain at least one capital letter.');
-      return;
-    }
-    if (!/[0-9]/.test(password)) {
-      setError('Password must contain at least one number.');
-      return;
-    }
-
-    if (!agreeTerms) {
-      setError('You must agree to the Terms and Privacy Policy to register.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    const fullName = `${firstName.trim()} ${lastName.trim()}`;
-    const result = authService.register({
-      name: fullName,
-      email: email.trim(),
-      password,
-      role,
-    });
-    setIsSubmitting(false);
-
-    if (result.success) {
-      toast.success(`Welcome to Nexora, ${firstName}!`);
-      if (role === 'seller') {
-        navigate('/seller/store');
-      } else {
-        navigate('/');
-      }
-    } else {
-      setError(result.error || 'Registration failed');
-    }
+    setMessage('Account creation is a visual preview. No account data was saved.');
+    // TODO: Call the registration service when the backend is connected.
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-          {error}
+      {message && (
+        <div role="status" className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium">
+          {message}
         </div>
       )}
 
@@ -91,6 +36,7 @@ export const SignUpForm: React.FC = () => {
           <input
             type="text"
             required
+            minLength={8}
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="Avery"
@@ -153,6 +99,7 @@ export const SignUpForm: React.FC = () => {
         <input
           type="checkbox"
           id="terms"
+          required
           checked={agreeTerms}
           onChange={(e) => setAgreeTerms(e.target.checked)}
           className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary"
@@ -172,10 +119,9 @@ export const SignUpForm: React.FC = () => {
       {/* Submit button */}
       <button
         type="submit"
-        disabled={isSubmitting}
         className="w-full bg-primary hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.99] cursor-pointer disabled:opacity-60"
       >
-        <span>{isSubmitting ? 'Creating account...' : 'Create account'}</span>
+        <span>Create account</span>
         <ArrowRight size={16} />
       </button>
 

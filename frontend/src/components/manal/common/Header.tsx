@@ -1,15 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Moon, Sun, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
-import type { User } from '../../../services/manal/authService';
+import type { HeaderProps } from '../../../types/manal';
 import NavTabs from './NavTabs';
-
-interface HeaderProps {
-  showTabs?: boolean;
-  user?: User | null;
-  cartCount?: number;
-  onLogout?: () => void;
-}
 
 export const Header: React.FC<HeaderProps> = ({
   showTabs = true,

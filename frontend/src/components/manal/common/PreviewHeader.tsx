@@ -1,10 +1,6 @@
 import { ChevronDown, Moon, Search, ShoppingBag } from 'lucide-react'
 import logoMark from '../../../assets/logo/logo-mark.svg'
-
-interface PreviewHeaderProps {
-  userName: string
-  cartCount?: number
-}
+import type { PreviewHeaderProps } from '../../../types/manal';
 
 function PreviewHeader({ userName, cartCount = 0 }: PreviewHeaderProps) {
   const initials = userName
