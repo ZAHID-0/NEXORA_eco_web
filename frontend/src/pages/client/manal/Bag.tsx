@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Heart, Minus, Plus, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { products, stores } from '../../../data/zahid/catalog';
 import users from '../../../data/manal/users.json';
 import emptyBag from '../../../assets/illustrations/empty-bag.svg';
@@ -46,7 +47,7 @@ function Bag() {
   return (
     <div className="min-h-screen bg-background text-gray-800">
       <AnnouncementBar />
-      <PreviewHeader userName={user.name} cartCount={itemCount} />
+      <PreviewHeader user={user} cartCount={itemCount} />
       <main className="mx-auto max-w-6xl px-5 py-5 sm:px-8">
         <p className="text-[11px] text-gray-500">
           Home <span className="px-1.5">/</span>
@@ -75,8 +76,10 @@ function Bag() {
               return (
                 <article key={storeId} className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
                   <header className="flex items-center gap-2.5 border-b border-gray-100 px-4 py-3">
-                    <img src={store.logo} alt="" className="h-7 w-7 rounded-lg object-cover" />
-                    <h2 className="text-xs font-bold text-gray-900">{store.name}</h2>
+                    <Link to={`/store/${store.id}`} className="flex items-center gap-2.5 hover:text-primary">
+                      <img src={store.logo} alt="" className="h-7 w-7 rounded-lg object-cover" />
+                      <h2 className="text-xs font-bold">{store.name}</h2>
+                    </Link>
                     <span className="text-[10px] text-gray-500">Independent shop</span>
                   </header>
 
@@ -84,9 +87,11 @@ function Bag() {
                     {storeItems.map(({ product, quantity, variant }) => (
                       <div key={`${product.id}-${variant ?? ''}`} className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center">
                         <div className="flex min-w-0 items-center gap-3">
-                          <img src={product.image} alt={product.name} className="h-14 w-14 shrink-0 rounded-xl bg-gray-100 object-cover" />
+                          <Link to={`/product/${product.id}`} aria-label={`View ${product.name}`}>
+                            <img src={product.image} alt={product.name} className="h-14 w-14 shrink-0 rounded-xl bg-gray-100 object-cover" />
+                          </Link>
                           <div className="min-w-0">
-                            <h3 className="truncate text-xs font-semibold text-gray-900">{product.name}</h3>
+                            <Link to={`/product/${product.id}`} className="block truncate text-xs font-semibold text-gray-900 hover:text-primary">{product.name}</Link>
                             <p className="mt-1 text-[10px] text-gray-500">
                               {variant ? `Color: ${variant} · ` : ''}{store.shipping}
                             </p>
@@ -158,6 +163,9 @@ function Bag() {
                 <img src={emptyBag} alt="" className="mx-auto h-24 w-24" />
                 <p className="mt-3 text-sm font-semibold text-gray-700">Your shopping bag is empty.</p>
                 <p className="mt-1 text-xs text-gray-500">Add a product to see it here.</p>
+                <Link to="/shop" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-dark">
+                  Browse products
+                </Link>
               </div>
             )}
 

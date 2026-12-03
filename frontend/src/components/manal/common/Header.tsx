@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Moon, Sun, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
 import type { HeaderProps } from '../../../types/manal';
 import NavTabs from './NavTabs';
@@ -11,7 +11,14 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
 }) => {
   const isAuthenticated = Boolean(user);
-  const [searchQuery, setSearchQuery] = useState('');
+  const location = useLocation();
+  const [searchDraft, setSearchDraft] = useState({
+    value: new URLSearchParams(location.search).get('q') ?? '',
+    locationSearch: location.search,
+  });
+  const searchQuery = searchDraft.locationSearch === location.search
+    ? searchDraft.value
+    : new URLSearchParams(location.search).get('q') ?? '';
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -71,7 +78,10 @@ export const Header: React.FC<HeaderProps> = ({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(event) => setSearchDraft({
+                  value: event.target.value,
+                  locationSearch: location.search,
+                })}
                 placeholder="Search products, stores and more"
                 className="w-full bg-gray-50/90 hover:bg-gray-50 focus:bg-white text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 pl-10 pr-14 py-2.5 rounded-xl border border-gray-200/90 focus:border-primary focus:ring-2 focus:ring-primary/10 transition outline-none"
               />

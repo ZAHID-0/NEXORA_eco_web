@@ -116,7 +116,7 @@ export interface NavTabsProps {
 }
 
 export interface PreviewHeaderProps {
-  userName: string;
+  user: User;
   cartCount?: number;
 }
 

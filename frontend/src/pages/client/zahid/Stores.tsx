@@ -6,7 +6,7 @@ import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import StoreGrid from '../../../components/zahid/common/StoreGrid';
 import type { StoreSortOption } from '../../../types/zahid';
 
-const categories = ['All stores', 'Home', 'Fashion', 'Sports', 'Beauty', 'Tech', 'Shoes'];
+const categories = ['All stores', ...Array.from(new Set(stores.map((store) => store.category)))];
 const sortOptions: StoreSortOption[] = ['visits', 'followers', 'name'];
 
 function Stores() {

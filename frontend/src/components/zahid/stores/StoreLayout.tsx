@@ -19,7 +19,7 @@ function StoreLayout({ store }: StoreLayoutProps) {
           <img src={store.logo} className='h-13 w-13 rounded-xl absolute -top-4 border-2 border-white' alt="Store logo" />
           <div className='flex justify-between flex-1'>
             <div className='ml-20'>
-              <h2 className='font-semibold text-3xl text-gray-900 tracking-wider'>{store.name}</h2>
+              <h1 className='font-semibold text-3xl text-gray-900 tracking-wider'>{store.name}</h1>
               <p className='text-sm font-semibold'>{store.description}</p>
             </div>
             <div className='flex gap-3 mt-2'>
