@@ -1,9 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-
-interface NavTabsProps {
-  activeTab?: string;
-}
+import type { NavTabsProps } from '../../../types/manal';
 
 export const NavTabs: React.FC<NavTabsProps> = () => {
   const location = useLocation();

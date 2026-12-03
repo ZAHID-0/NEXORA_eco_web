@@ -1,10 +1,6 @@
 import React from 'react';
 import { Package, User } from 'lucide-react';
-
-interface AccountSidebarProps {
-  activePage: 'orders' | 'profile'
-  activeOrdersCount: number
-}
+import type { AccountSidebarProps } from '../../../types/manal';
 
 export const AccountSidebar: React.FC<AccountSidebarProps> = ({ activePage, activeOrdersCount }) => {
   return (

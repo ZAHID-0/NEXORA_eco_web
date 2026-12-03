@@ -1,10 +1,6 @@
 import React from 'react';
 import { ShoppingBag, Store } from 'lucide-react';
-
-interface RoleChoiceProps {
-  selectedRole: 'shopper' | 'seller';
-  onChange: (role: 'shopper' | 'seller') => void;
-}
+import type { RoleChoiceProps } from '../../../types/manal';
 
 export const RoleChoice: React.FC<RoleChoiceProps> = ({ selectedRole, onChange }) => {
   return (

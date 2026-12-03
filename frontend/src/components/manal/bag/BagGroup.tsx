@@ -1,20 +1,6 @@
 import React from 'react';
-import BagItem, { type CartItem } from './BagItem';
-
-interface StoreCartGroup {
-  storeId: string;
-  storeName: string;
-  storeBadge: string;
-  items: CartItem[];
-  subtotal: number;
-}
-
-interface BagGroupProps {
-  group: StoreCartGroup;
-  onUpdateQuantity: (id: string, delta: number) => void;
-  onRemove: (id: string) => void;
-  onSaveForLater: (id: string) => void;
-}
+import BagItem from './BagItem';
+import type { BagGroupProps } from '../../../types/manal';
 
 export const BagGroup: React.FC<BagGroupProps> = ({
   group,

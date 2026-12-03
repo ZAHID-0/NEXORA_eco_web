@@ -1,74 +1,85 @@
-import { useState } from 'react'
-import ClientHeader from '../../../layouts/ClientHeader'
-import { Search } from 'lucide-react'
-import type { Store } from "../../../components/zahid/StoreCard"
-import StoreCard from '../../../components/zahid/StoreCard'
-import storesData from "../../../data/zahid/stores.json"
-import Footer from '../../../layouts/Footer'
+import { useState } from 'react';
+import { Search } from 'lucide-react';
+import { stores } from '../../../data/zahid/catalog';
+import CategoryPills from '../../../components/zahid/common/CategoryPills';
+import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
+import StoreGrid from '../../../components/zahid/common/StoreGrid';
+import type { StoreSortOption } from '../../../types/zahid';
+
+const categories = ['All stores', 'Home', 'Fashion', 'Sports', 'Beauty', 'Tech', 'Shoes'];
+const sortOptions: StoreSortOption[] = ['visits', 'followers', 'name'];
 
 function Stores() {
-  const stores = storesData as Store[];
-  const [search, setSearch] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All stores');
-  const [sortBy, setSortBy] = useState<string>('visits');
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All stores');
+  const [sortBy, setSortBy] = useState<StoreSortOption>('visits');
+  const searchTerm = search.trim().toLowerCase();
 
-  const categories = ['All stores', 'Home', 'Fashion', 'Sports', 'Beauty', 'Tech', 'Shoes'];
-
-  const filteredStores = stores
+  const visibleStores = stores
     .filter((store) => {
-      const matchCategory = selectedCategory === 'All stores' || store.category.toLowerCase() === selectedCategory.toLowerCase();
-      const matchSearch = store.name.toLowerCase().includes(search.toLowerCase()) || store.city.toLowerCase().includes(search.toLowerCase());
-      return matchCategory && matchSearch;
+      const matchesCategory = selectedCategory === 'All stores'
+        || store.category.toLowerCase() === selectedCategory.toLowerCase();
+      const matchesSearch = store.name.toLowerCase().includes(searchTerm)
+        || store.city.toLowerCase().includes(searchTerm);
+      return matchesCategory && matchesSearch;
     })
-    .sort((a, b) => {
-      if (sortBy === 'followers') return b.followers - a.followers;
-      if (sortBy === 'name') return a.name.localeCompare(b.name);
-      return b.visits - a.visits;
+    .sort((first, second) => {
+      if (sortBy === 'followers') return second.followers - first.followers;
+      if (sortBy === 'name') return first.name.localeCompare(second.name);
+      return second.visits - first.visits;
     });
 
   return (
-    <div className='min-h-screen w-full flex flex-col bg-background'>
-      <ClientHeader />
-      <main className='px-20 mb-18 flex-1'>
-        <p className='my-4 text-sm'>Home / <span className='font-semibold text-gray-800'>Stores</span></p>
-        <div className='my-4'>
-          <h6 className='text-primary font-semibold text-sm tracking-wider'>INDEPENDENT STORES</h6>
-          <h2 className='text-gray-800 font-bold text-4xl my-1'>Every shop, in one place.</h2>
-          <p className='text-sm font-semibold flex justify-between'>
-            <span>Browse independent stores and makers. Open a shop to see everything it sells.</span>
-            <span className='font-bold'>Showing {filteredStores.length} of {stores.length} stores</span>
-          </p>
-        </div>
+    <MarketplacePage>
+      <header className="my-4">
+        <p className="text-sm font-semibold tracking-wider text-primary">INDEPENDENT STORES</p>
+        <h1 className="my-1 text-4xl font-bold text-gray-800">Every shop, in one place.</h1>
+        <p className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-gray-500">
+          <span>Browse independent stores and makers.</span>
+          <span className="font-bold">Showing {visibleStores.length} of {stores.length} stores</span>
+        </p>
+      </header>
 
-        <div className="w-full flex justify-between my-6">
-          <div className='relative flex-1 max-w-sm'>
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
-            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} className='bg-white text-[.6rem] w-full h-8 pl-10 pr-4 rounded-lg border outline-none border-gray-200 focus:border-primary focus:border' placeholder='Search stores by name or city' />
-          </div>
-          <div className='flex items-center gap-2'>
-            <label htmlFor="Sort" className='text-sm font-semibold'>Sort by:</label>
-            <select id="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)} className='bg-white border-2 border-gray-300 rounded-lg px-2 py-1 text-xs font-semibold'>
-              <option value="visits">Most visited</option>
-              <option value="followers">Most followers</option>
-              <option value="name">Name A-Z</option>
-            </select>
-          </div>
-        </div>
+      <div className="my-6 flex flex-wrap items-center justify-between gap-4">
+        <label className="relative block w-full max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-primary"
+            placeholder="Search stores by name or city"
+            aria-label="Search stores by name or city"
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+          Sort by
+          <select
+            value={sortBy}
+            onChange={(event) => {
+              const option = sortOptions.find((value) => value === event.target.value);
+              if (option) setSortBy(option);
+            }}
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold"
+          >
+            <option value="visits">Most visited</option>
+            <option value="followers">Most followers</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+      </div>
 
-        <ul className="flex flex-wrap gap-3 font-semibold text-sm items-center my-6">
-          {categories.map((cat) => (
-            <li key={cat} onClick={() => setSelectedCategory(cat)} className={`hover:text-primary hover:cursor-pointer px-4 py-2 bg-white rounded-full border-2 ${selectedCategory === cat ? 'border-primary text-primary' : 'border-gray-200'}`}>{cat}</li>
-          ))}
-        </ul>
+      <CategoryPills
+        categories={categories}
+        selectedCategory={selectedCategory}
+        onSelect={setSelectedCategory}
+      />
 
-        <div className='grid grid-cols-4 gap-5 my-4'>
-          {filteredStores.map((store) => (<StoreCard key={store.id} store={store} />))}
-        </div>
-      </main>
-
-      <Footer />
-    </div>
-  )
+      {visibleStores.length > 0
+        ? <StoreGrid stores={visibleStores} />
+        : <p className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">No stores match your search.</p>}
+    </MarketplacePage>
+  );
 }
 
-export default Stores
+export default Stores;

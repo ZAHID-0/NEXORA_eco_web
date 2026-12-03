@@ -1,15 +1,6 @@
 import React from 'react';
 import { ArrowRight, Truck } from 'lucide-react';
-
-interface OrderSummaryProps {
-  onCheckout: () => void;
-  itemsSubtotal: number;
-  isFreeShipping: boolean;
-  shippingFee: number;
-  estimatedTotal: number;
-  amountUntilFreeShipping: number;
-  hasItems: boolean;
-}
+import type { OrderSummaryProps } from '../../../types/manal';
 
 export const OrderSummary: React.FC<OrderSummaryProps> = ({
   onCheckout,

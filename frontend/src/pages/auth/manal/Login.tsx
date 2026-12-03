@@ -8,11 +8,8 @@ function Login() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const email = String(form.get('email')).trim().toLowerCase()
-    const password = String(form.get('password'))
-    const user = users.find((entry) => entry.email.toLowerCase() === email && entry.password === password)
-    setMessage(user ? `Signed in as ${user.name} (preview only).` : 'Email or password does not match the sample accounts.')
+    setMessage('Sign-in is a visual preview. Authentication will be available when the backend is connected.')
+    // TODO: Call the authentication service when the backend is connected.
   }
 
   return (
@@ -54,14 +51,14 @@ function Login() {
               <input name="password" type="password" required placeholder="Your password" className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
             </label>
             <div className="flex items-center justify-between text-[10px]">
-              <label className="flex items-center gap-2 text-gray-600"><input type="checkbox" className="accent-primary" /> Keep me signed in</label>
+              <span className="text-gray-500">Frontend preview</span>
               <span className="font-semibold text-primary">Forgot password?</span>
             </div>
             <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-semibold text-white shadow-[0_4px_10px_rgba(37,99,235,0.25)] hover:bg-blue-700">
               Sign in <ArrowRight size={14} />
             </button>
-            {message && <p role="status" className={`text-center text-xs ${message.startsWith('Signed in') ? 'text-emerald-700' : 'text-rose-600'}`}>{message}</p>}
-            <p className="text-center text-[10px] text-gray-500">Front-end preview only. Use the sample account shown.</p>
+            {message && <p role="status" className="text-center text-xs text-gray-600">{message}</p>}
+            <p className="text-center text-[10px] text-gray-500">Front-end preview only. No account data is checked or saved.</p>
           </form>
         </section>
       </main>

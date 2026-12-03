@@ -1,13 +1,10 @@
-import { useState } from 'react'
-import type { Store } from "./StoreCard"
-import { Heart, Mail } from 'lucide-react';
+import { Heart } from 'lucide-react';
+import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
+import type { StoreLayoutProps } from '../../../types/zahid';
 
-type Props = {
-  store: Store;
-};
-
-function StoreLayout({ store }: Props) {
-  const [following, setFollowing] = useState<boolean>(false);
+function StoreLayout({ store }: StoreLayoutProps) {
+  const { followedStoreIds, toggleFollow } = useMarketplace();
+  const isFollowing = followedStoreIds.includes(store.id);
 
   return (
     <div className='shadow-gray-800 shadow-md rounded-xl overflow-hidden'>
@@ -26,11 +23,18 @@ function StoreLayout({ store }: Props) {
               <p className='text-sm font-semibold'>{store.description}</p>
             </div>
             <div className='flex gap-3 mt-2'>
-              <button onClick={() => setFollowing(!following)} className={`flex items-center border-2 rounded-xl h-fit p-2 text-[.8rem] font-bold gap-1 cursor-pointer ${following ? 'border-primary text-primary bg-primary-light/30' : 'border-gray-300 text-gray-700'}`}>
-                <Heart size={18} className={following ? 'fill-primary text-primary' : ''} /> {following ? 'Following' : 'Follow'}
-              </button>
-              <button className='flex items-center border-2 border-gray-300 rounded-xl h-fit p-2 text-[.8rem] font-bold gap-1 text-gray-700 cursor-pointer'>
-                <Mail size={18} /> Contact
+              <button
+                type="button"
+                onClick={() => toggleFollow(store.id)}
+                aria-pressed={isFollowing}
+                className={`flex h-fit items-center gap-1 rounded-xl border-2 p-2 text-[.8rem] font-bold ${
+                  isFollowing
+                    ? 'border-primary bg-primary-light/30 text-primary'
+                    : 'border-gray-300 text-gray-700'
+                }`}
+              >
+                <Heart size={18} className={isFollowing ? 'fill-primary text-primary' : ''} />
+                {isFollowing ? 'Following' : 'Follow'}
               </button>
             </div>
           </div>
@@ -38,7 +42,7 @@ function StoreLayout({ store }: Props) {
         <div className='flex gap-10 mt-3'>
           <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{store.city}</span><span className='text-[0.8rem] font-semibold'>City</span></h3>
           <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{store.visits}</span><span className='text-[0.8rem] font-semibold'>Visits</span></h3>
-          <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{following ? store.followers + 1 : store.followers}</span><span className='text-[0.8rem] font-semibold'>Followers</span></h3>
+          <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{store.followers + Number(isFollowing)}</span><span className='text-[0.8rem] font-semibold'>Followers</span></h3>
           <h3 className='flex flex-col'><span className='font-bold text-gray-800'>Since {store.createdAt ? store.createdAt.slice(0, 4) : '2026'}</span><span className='text-[0.8rem] font-semibold'>On Nexora</span></h3>
         </div>
       </div>

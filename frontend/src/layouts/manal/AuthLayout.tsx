@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
-
-interface AuthLayoutProps {
-  children?: React.ReactNode;
-}
+import type { AuthLayoutProps } from '../../types/manal';
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
   const location = useLocation();

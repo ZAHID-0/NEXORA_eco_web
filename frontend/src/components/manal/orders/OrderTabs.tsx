@@ -1,14 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
-
-export type OrderFilterStatus = 'all' | 'in_transit' | 'delivered' | 'cancelled';
-
-interface OrderTabsProps {
-  currentTab: OrderFilterStatus;
-  onTabChange: (tab: OrderFilterStatus) => void;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-}
+import type { OrderFilterStatus, OrderTabsProps } from '../../../types/manal';
 
 export const OrderTabs: React.FC<OrderTabsProps> = ({
   currentTab,
