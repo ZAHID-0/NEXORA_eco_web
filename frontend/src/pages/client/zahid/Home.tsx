@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { products, stores } from '../../../data/zahid/catalog';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
@@ -8,9 +10,10 @@ import StoreGrid from '../../../components/zahid/common/StoreGrid';
 import heroBg from '../../../assets/backgrounds/hero-bg.webp'
 import sellerBg from '../../../assets/backgrounds/seller-cta-bg.webp'
 
-const categories = ['Everything', 'Home', 'Fashion', 'Sports', 'Beauty', 'Tech'];
+const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category)))];
 
 function Home() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Everything');
   const searchTerm = search.trim().toLowerCase();
@@ -20,7 +23,8 @@ function Home() {
       const matchesCategory = selectedCategory === 'Everything'
         || store.category.toLowerCase() === selectedCategory.toLowerCase();
       const matchesSearch = store.name.toLowerCase().includes(searchTerm)
-        || store.category.toLowerCase().includes(searchTerm);
+        || store.category.toLowerCase().includes(searchTerm)
+        || store.city.toLowerCase().includes(searchTerm);
       return matchesCategory && matchesSearch;
     })
     .sort((a, b) => b.visits - a.visits)
@@ -30,12 +34,20 @@ function Home() {
     .filter((product) => {
       const matchesCategory = selectedCategory === 'Everything'
         || product.category.toLowerCase() === selectedCategory.toLowerCase();
+      const store = stores.find((entry) => entry.id === product.storeId);
       const matchesSearch = product.name.toLowerCase().includes(searchTerm)
-        || product.category.toLowerCase().includes(searchTerm);
+        || product.category.toLowerCase().includes(searchTerm)
+        || (store?.name.toLowerCase().includes(searchTerm) ?? false);
       return matchesCategory && matchesSearch;
     })
     .sort((a, b) => b.stock - a.stock)
     .slice(0, 4);
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = search.trim();
+    if (query) navigate(`/shop?q=${encodeURIComponent(query)}`);
+  }
 
   return (
     <MarketplacePage>
@@ -48,17 +60,22 @@ function Home() {
           <h2 className="text-[0.65rem] font-bold tracking-widest text-primary">
             A MARKETPLACE WITH A LITTLE MORE MEANING
           </h2>
-          <label className="relative mt-5 block max-w-lg">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-primary"
-              placeholder="Search products and stores"
-              aria-label="Search products and stores"
-            />
-          </label>
+          <form onSubmit={submitSearch} className="relative mt-5 flex max-w-lg gap-2">
+            <label className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-primary"
+                placeholder="Search products and stores"
+                aria-label="Search products and stores"
+              />
+            </label>
+            <button type="submit" className="rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-dark">
+              Search
+            </button>
+          </form>
         </div>
         <div
           aria-hidden="true"
@@ -78,7 +95,10 @@ function Home() {
       </section>
 
       <section className="mt-8">
-        <h2 className="text-2xl font-bold text-gray-900">Most visited stores</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-2xl font-bold text-gray-900">Most visited stores</h2>
+          <Link to="/stores" className="text-xs font-semibold text-primary hover:underline">View all stores</Link>
+        </div>
         <p className="mt-0.5 text-xs font-medium text-gray-500">The independent shops shoppers are exploring this month.</p>
         <div className="my-4">
           {mostVisited.length > 0
@@ -88,7 +108,12 @@ function Home() {
       </section>
 
       <section className="mt-8">
-        <h2 className="text-2xl font-bold text-gray-900">Good things, right now</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-2xl font-bold text-gray-900">Good things, right now</h2>
+          <Link to={selectedCategory === 'Everything' ? '/shop' : `/shop?category=${encodeURIComponent(selectedCategory)}`} className="text-xs font-semibold text-primary hover:underline">
+            View all products
+          </Link>
+        </div>
         <p className="mt-0.5 text-xs font-medium text-gray-500">Fresh from independent stores.</p>
         <div className="my-4">
           {filteredProducts.length > 0
@@ -104,6 +129,9 @@ function Home() {
         <h2 className="mb-2 text-xs font-bold tracking-widest text-blue-200">FOR MAKERS AND SHOPS</h2>
         <h3 className="text-xl font-bold text-white">Have something good to share?</h3>
         <p className="mt-1 text-xs font-medium text-blue-200">Open your own store on Nexora and reach shoppers who love independent work.</p>
+        <Link to="/signup?role=seller" className="mt-4 inline-flex rounded-lg bg-white px-4 py-2 text-xs font-bold text-primary hover:bg-blue-50">
+          Start selling
+        </Link>
       </section>
     </MarketplacePage>
   )

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Moon } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import logoMark from '../../../assets/logo/logo-mark.svg'
 import users from '../../../data/manal/users.json'
 
@@ -16,12 +17,12 @@ function Login() {
     <div className="min-h-screen bg-[#f5f7fb] text-gray-900">
       <header className="h-[60px] border-b border-gray-200 bg-white">
         <div className="mx-auto flex h-full max-w-[1000px] items-center justify-between px-5">
-          <div className="flex items-center gap-2">
+          <Link to="/" className="flex items-center gap-2">
             <img src={logoMark} alt="" className="h-8 w-8" />
             <span className="text-sm font-bold tracking-[0.18em]">NEXORA</span>
-          </div>
+          </Link>
           <div className="flex items-center gap-4 text-xs text-gray-500">
-            <span>New to Nexora? <span className="font-semibold text-primary">Create account</span></span>
+            <span>New to Nexora? <Link to="/signup" className="font-semibold text-primary hover:underline">Create account</Link></span>
             <button type="button" aria-label="Toggle theme" className="grid h-9 w-9 place-items-center rounded-xl border border-gray-200 text-gray-700"><Moon size={16} /></button>
           </div>
         </div>
@@ -58,6 +59,7 @@ function Login() {
               Sign in <ArrowRight size={14} />
             </button>
             {message && <p role="status" className="text-center text-xs text-gray-600">{message}</p>}
+            {message && <Link to="/account" className="block text-center text-xs font-semibold text-primary hover:underline">Continue to the sample account</Link>}
             <p className="text-center text-[10px] text-gray-500">Front-end preview only. No account data is checked or saved.</p>
           </form>
         </section>

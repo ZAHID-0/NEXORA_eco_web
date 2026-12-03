@@ -1,4 +1,5 @@
 import { Heart } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import type { ProductCardProps } from '../../../types/zahid';
@@ -19,10 +20,10 @@ function ProductCard({ product }: ProductCardProps) {
   return (
     <article className='bg-white rounded-lg overflow-hidden relative'>
       <div className='relative'>
-        <img src={product.image} alt={product.name} className='h-32 w-full object-cover' onError={(event) => { event.currentTarget.src = productPlaceholder; }} />
-        {product.label && <span className={`absolute top-3 left-3 text-[0.6rem] font-bold px-2 py-0.5 rounded-full ${badgeColors[product.label] ?? 'bg-gray-100 text-gray-600'}`}>{product.label}</span>}
-      </div>
-      <div className='px-4 pt-5 pb-3'>
+        <Link to={`/product/${product.id}`} aria-label={`View ${product.name}`}>
+          <img src={product.image} alt={product.name} className='h-32 w-full object-cover' onError={(event) => { event.currentTarget.src = productPlaceholder; }} />
+          {product.label && <span className={`absolute top-3 left-3 text-[0.6rem] font-bold px-2 py-0.5 rounded-full ${badgeColors[product.label] ?? 'bg-gray-100 text-gray-600'}`}>{product.label}</span>}
+        </Link>
         <button
           type="button"
           onClick={() => toggleFavorite(product.id)}
@@ -32,6 +33,8 @@ function ProductCard({ product }: ProductCardProps) {
         >
           <Heart size={18} className={isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-400'} />
         </button>
+      </div>
+      <Link to={`/product/${product.id}`} className='block px-4 pt-5 pb-3'>
         <div>
           <div>
             <p className='text-xs text-gray-400 font-semibold tracking-tight'>{product.category}</p>
@@ -42,7 +45,7 @@ function ProductCard({ product }: ProductCardProps) {
             {product.oldPrice && <p className='line-through text-gray-400 font-medium text-xs'>{product.oldPrice} Mad</p>}
           </div>
         </div>
-      </div>
+      </Link>
     </article>
   )
 }

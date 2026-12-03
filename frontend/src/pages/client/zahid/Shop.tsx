@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Filter } from 'lucide-react';
 import { products, stores } from '../../../data/zahid/catalog';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
@@ -7,20 +8,36 @@ import Pagination from '../../../components/zahid/common/Pagination';
 import ProductGrid from '../../../components/zahid/common/ProductGrid';
 import type { ProductSortOption } from '../../../types/zahid';
 
-const categories = ['All products', 'Home', 'Fashion', 'Beauty', 'Tech', 'Sports'];
+const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category)))];
 const sortOptions: ProductSortOption[] = ['recommended', 'price-asc', 'price-desc', 'newest'];
 const productsPerPage = 9;
 
 function Shop() {
-  const [selectedCategory, setSelectedCategory] = useState('All products');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedCategory = searchParams.get('category');
+  const selectedCategory = categories.find((category) => (
+    category.toLowerCase() === requestedCategory?.toLowerCase()
+  )) ?? 'All products';
+  const searchTerm = (searchParams.get('q') ?? '').trim().toLowerCase();
   const [maxPrice, setMaxPrice] = useState(200);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState<ProductSortOption>('recommended');
-  const [page, setPage] = useState(1);
+  const filterKey = `${searchTerm}|${selectedCategory}`;
+  const [pagination, setPagination] = useState({ filterKey: '', page: 1 });
+  const page = pagination.filterKey === filterKey ? pagination.page : 1;
+
+  function setPage(nextPage: number) {
+    setPagination({ filterKey, page: nextPage });
+  }
 
   function selectCategory(category: string) {
-    setSelectedCategory(category);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (category === 'All products') next.delete('category');
+      else next.set('category', category);
+      return next;
+    });
     setPage(1);
   }
 
@@ -32,22 +49,27 @@ function Shop() {
   }
 
   function clearFilters() {
-    setSelectedCategory('All products');
     setMaxPrice(200);
     setSelectedStores([]);
     setInStockOnly(false);
     setSortBy('recommended');
     setPage(1);
+    setSearchParams({});
   }
 
   const visibleProducts = products
     .filter((product) => {
+      const store = stores.find((entry) => entry.id === product.storeId);
+      const storeName = store?.name ?? '';
+      const storeCity = store?.city ?? '';
       const matchesCategory = selectedCategory === 'All products'
         || product.category.toLowerCase() === selectedCategory.toLowerCase();
+      const matchesSearch = !searchTerm
+        || `${product.name} ${product.category} ${storeName} ${storeCity}`.toLowerCase().includes(searchTerm);
       const matchesPrice = product.price <= maxPrice;
       const matchesStore = selectedStores.length === 0 || selectedStores.includes(product.storeId);
       const matchesStock = !inStockOnly || product.stock > 0;
-      return matchesCategory && matchesPrice && matchesStore && matchesStock;
+      return matchesCategory && matchesSearch && matchesPrice && matchesStore && matchesStock;
     })
     .sort((first, second) => {
       if (sortBy === 'price-asc') return first.price - second.price;

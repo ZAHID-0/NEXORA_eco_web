@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Heart, ShoppingBag, Truck } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
 import { products, stores } from '../../../data/zahid/catalog';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
@@ -7,7 +8,10 @@ import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import ProductGrid from '../../../components/zahid/common/ProductGrid';
 
 function ProductPage() {
-  const product = products[0];
+  const { productId } = useParams<{ productId: string }>();
+  const product = productId
+    ? products.find((entry) => entry.id === productId)
+    : products[0];
   const store = stores.find((entry) => entry.id === product?.storeId);
   const { favoriteProductIds, toggleFavorite, addToCart } = useMarketplace();
   const relatedProducts = products
@@ -25,13 +29,15 @@ function ProductPage() {
     return (
       <MarketplacePage>
         <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
-          Product details are not available in the sample data.
+          Product details are not available in the sample data.{' '}
+          <Link to="/shop" className="font-semibold text-primary hover:underline">Browse products</Link>
         </p>
       </MarketplacePage>
     );
   }
 
   function handleAddToCart() {
+    if (!product) return;
     addToCart(product.id, quantity, selectedColor);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
@@ -40,7 +46,9 @@ function ProductPage() {
   return (
     <MarketplacePage>
       <p className="my-4 text-sm text-gray-500">
-        Home / {product.category} / <span className="font-semibold text-gray-800">{product.name}</span>
+        <Link to="/" className="hover:text-primary">Home</Link> /{' '}
+        <Link to={`/shop?category=${encodeURIComponent(product.category)}`} className="hover:text-primary">{product.category}</Link> /{' '}
+        <span className="font-semibold text-gray-800">{product.name}</span>
       </p>
 
       <section className="my-6 grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
@@ -56,7 +64,7 @@ function ProductPage() {
         <div className="space-y-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-primary">
-              {product.category} · {store.name}
+              {product.category} · <Link to={`/store/${store.id}`} className="hover:underline">{store.name}</Link>
             </p>
             <h1 className="mt-1 text-3xl font-bold text-gray-900">{product.name}</h1>
           </div>
@@ -148,7 +156,7 @@ function ProductPage() {
             <p className="flex items-center gap-2"><Check size={15} className="text-gray-400" /> Protected by Nexora buyer support.</p>
           </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4">
+          <Link to={`/store/${store.id}`} className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4 transition hover:border-primary">
             <div className="flex items-center gap-3">
               <img src={store.logo} alt="" className="h-11 w-11 rounded-lg border border-gray-100 object-cover" />
               <div>
@@ -156,7 +164,7 @@ function ProductPage() {
                 <p className="text-xs font-medium text-gray-500">Independent shop · {store.city}</p>
               </div>
             </div>
-          </div>
+          </Link>
         </div>
       </section>
 

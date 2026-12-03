@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { products, stores } from '../../../data/zahid/catalog';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
@@ -7,12 +8,19 @@ import ProductGrid from '../../../components/zahid/common/ProductGrid';
 import StoreLayout from '../../../components/zahid/stores/StoreLayout';
 import type { StoreTab } from '../../../types/zahid';
 
-const categories = ['All', 'Home', 'Fashion', 'Tech', 'Beauty', 'Shoes'];
 const tabs: StoreTab[] = ['Products', 'About', 'Shipping'];
 const productsPerPage = 8;
 
 function StorePage() {
-  const store = stores[0];
+  const { storeId } = useParams<{ storeId: string }>();
+  const store = storeId
+    ? stores.find((entry) => entry.id === storeId)
+    : stores[0];
+  const categories = ['All', ...Array.from(new Set(
+    products
+      .filter((product) => product.storeId === store?.id)
+      .map((product) => product.category),
+  ))];
   const [activeTab, setActiveTab] = useState<StoreTab>('Products');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [page, setPage] = useState(1);
@@ -36,7 +44,10 @@ function StorePage() {
   if (!store) {
     return (
       <MarketplacePage>
-        <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">No sample stores are available.</p>
+        <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
+          Store details are not available.{' '}
+          <Link to="/stores" className="font-semibold text-primary hover:underline">Browse stores</Link>
+        </p>
       </MarketplacePage>
     );
   }
@@ -44,7 +55,9 @@ function StorePage() {
   return (
     <MarketplacePage>
       <p className="my-4 text-sm text-gray-500">
-        Home / Stores / <span className="font-semibold text-gray-800">{store.name}</span>
+        <Link to="/" className="hover:text-primary">Home</Link> /{' '}
+        <Link to="/stores" className="hover:text-primary">Stores</Link> /{' '}
+        <span className="font-semibold text-gray-800">{store.name}</span>
       </p>
       <StoreLayout store={store} />
 

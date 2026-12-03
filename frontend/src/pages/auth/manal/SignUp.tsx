@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Moon, ShoppingBag, Store } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import logoMark from '../../../assets/logo/logo-mark.svg'
 
 const roles = ['shopper', 'seller'] as const
@@ -10,7 +11,10 @@ const benefits = [
 ]
 
 function SignUp() {
-  const [role, setRole] = useState<(typeof roles)[number]>('shopper')
+  const [searchParams] = useSearchParams()
+  const [role, setRole] = useState<(typeof roles)[number]>(
+    searchParams.get('role') === 'seller' ? 'seller' : 'shopper',
+  )
   const [submitted, setSubmitted] = useState(false)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -23,12 +27,12 @@ function SignUp() {
     <div className="min-h-screen bg-[#f5f7fb] text-gray-900">
       <header className="h-[60px] border-b border-gray-200 bg-white">
         <div className="mx-auto flex h-full max-w-[1000px] items-center justify-between px-5">
-          <div className="flex items-center gap-2">
+          <Link to="/" className="flex items-center gap-2">
             <img src={logoMark} alt="" className="h-8 w-8" />
             <span className="text-sm font-bold tracking-[0.18em]">NEXORA</span>
-          </div>
+          </Link>
           <div className="flex items-center gap-4 text-xs text-gray-500">
-            <span>Already a member? <span className="font-semibold text-primary">Sign in</span></span>
+            <span>Already a member? <Link to="/login" className="font-semibold text-primary hover:underline">Sign in</Link></span>
             <button type="button" aria-label="Toggle theme" className="grid h-9 w-9 place-items-center rounded-xl border border-gray-200 text-gray-700">
               <Moon size={16} />
             </button>
@@ -113,7 +117,14 @@ function SignUp() {
             <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-semibold text-white shadow-[0_4px_10px_rgba(37,99,235,0.25)] hover:bg-blue-700">
               Create account <ArrowRight size={14} />
             </button>
-            {submitted && <p role="status" className="text-center text-xs text-gray-600">Account creation is a visual preview. No account data is saved.</p>}
+            {submitted && (
+              <p role="status" className="text-center text-xs text-gray-600">
+                Account creation is a visual preview. No account data is saved.{' '}
+                <Link to={role === 'seller' ? '/seller' : '/shop'} className="font-semibold text-primary hover:underline">
+                  {role === 'seller' ? 'Explore the seller hub' : 'Continue shopping'}
+                </Link>
+              </p>
+            )}
             <p className="text-center text-[10px] text-gray-500">Account creation will be available when the backend is connected.</p>
           </form>
         </section>

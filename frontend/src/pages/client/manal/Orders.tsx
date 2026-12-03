@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import users from '../../../data/manal/users.json'
 import orders from '../../../data/oussama/orders.json'
 import products from '../../../data/zahid/products.json'
 import stores from '../../../data/zahid/stores.json'
 import AccountSidebar from '../../../components/manal/common/AccountSidebar'
 import PreviewHeader from '../../../components/manal/common/PreviewHeader'
+import type { User } from '../../../types/manal'
 
 const filters = [
   { value: 'all', label: 'All orders' },
@@ -15,7 +17,7 @@ const filters = [
 ]
 
 function Orders() {
-  const user = users[0]
+  const user = users[0] as User
   const [activeFilter, setActiveFilter] = useState('all')
   const [search, setSearch] = useState('')
   const userOrders = orders.filter((order) => order.userId === user.id)
@@ -32,7 +34,7 @@ function Orders() {
 
   return (
     <div className="min-h-screen bg-background text-gray-800">
-      <PreviewHeader userName={user.name} />
+      <PreviewHeader user={user} />
       <div className="flex flex-col md:flex-row">
         <AccountSidebar activePage="orders" activeOrdersCount={activeOrdersCount} />
 
@@ -73,7 +75,9 @@ function Orders() {
                   return (
                     <article key={order.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 p-3 sm:flex-row sm:items-center sm:px-4">
                       <div className="flex min-w-0 items-center gap-3">
-                        <img src={product?.image || '/images/products/headphones.webp'} alt={product?.name || firstItem.name} className="h-16 w-16 shrink-0 rounded-xl bg-gray-100 object-cover" />
+                        <Link to={`/product/${firstItem.productId}`} aria-label={`View ${firstItem.name}`}>
+                          <img src={product?.image || '/images/products/headphones.webp'} alt={product?.name || firstItem.name} className="h-16 w-16 shrink-0 rounded-xl bg-gray-100 object-cover" />
+                        </Link>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="text-sm font-bold text-gray-900">{order.id}</h2>
@@ -81,9 +85,12 @@ function Orders() {
                           </div>
                           <p className="mt-1 text-xs text-gray-500">
                             {new Date(`${order.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                            {' · '}{order.items.reduce((count, item) => count + item.qty, 0)} item(s) · {storeName}
+                            {' · '}{order.items.reduce((count, item) => count + item.qty, 0)} item(s) ·{' '}
+                            <Link to={`/store/${order.storeId}`} className="hover:text-primary hover:underline">{storeName}</Link>
                           </p>
-                          <p className="mt-1 truncate text-xs font-medium text-gray-800">{firstItem.name}</p>
+                          <Link to={`/product/${firstItem.productId}`} className="mt-1 block truncate text-xs font-medium text-gray-800 hover:text-primary">
+                            {firstItem.name}
+                          </Link>
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-4 sm:block sm:text-right">
@@ -93,7 +100,12 @@ function Orders() {
                     </article>
                   )
                 })}
-                {visibleOrders.length === 0 && <p className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">No orders match your search.</p>}
+                {visibleOrders.length === 0 && (
+                  <div className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">
+                    <p>No orders match your search.</p>
+                    <Link to="/shop" className="mt-2 inline-block font-semibold text-primary hover:underline">Browse products</Link>
+                  </div>
+                )}
               </div>
             </section>
           </div>
