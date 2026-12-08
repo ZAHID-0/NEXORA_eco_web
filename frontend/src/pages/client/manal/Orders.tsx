@@ -1,13 +1,9 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import users from '../../../data/manal/users.json'
-import orders from '../../../data/oussama/orders.json'
-import products from '../../../data/zahid/products.json'
-import stores from '../../../data/zahid/stores.json'
+import { useDemoData } from '../../../contexts/data/DemoDataContext'
 import AccountSidebar from '../../../components/manal/common/AccountSidebar'
 import PreviewHeader from '../../../components/manal/common/PreviewHeader'
-import type { User } from '../../../types/manal'
 
 const filters = [
   { value: 'all', label: 'All orders' },
@@ -17,7 +13,8 @@ const filters = [
 ]
 
 function Orders() {
-  const user = users[0] as User
+  const { users, orders, products, stores } = useDemoData()
+  const user = users[0]
   const [activeFilter, setActiveFilter] = useState('all')
   const [search, setSearch] = useState('')
   const userOrders = orders.filter((order) => order.userId === user.id)

@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Moon, Sun } from 'lucide-react';
 import type { AuthLayoutProps } from '../../types/manal';
+import ThemeToggle from '../../components/common/ThemeToggle';
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
   const location = useLocation();
-  const [isDarkMode, setIsDarkMode] = useState(false);
   const isSignUp = location.pathname.includes('signup');
 
   return (
@@ -49,14 +48,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              title="Toggle theme"
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition"
-            >
-              {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>

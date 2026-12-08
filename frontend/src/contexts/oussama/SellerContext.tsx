@@ -1,46 +1,16 @@
 import { useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import storesData from '../../data/zahid/stores.json';
-import productsData from '../../data/zahid/products.json';
-import ordersData from '../../data/oussama/orders.json';
-import customersData from '../../data/oussama/costumors.json';
-import statsData from '../../data/oussama/stats.json';
 import { SELLER_PAGE_PATHS, SellerContext } from './sellerStore';
+import { useDemoData } from '../data/DemoDataContext';
 import type {
-  Customer,
   NewProductInput,
   OrderStatus,
   SellerContextValue,
-  SellerOrder,
   SellerPage,
   SellerProduct,
   SellerProviderProps,
-  SellerStats,
   SellerStore,
 } from '../../types/oussama';
-
-const stores = storesData as SellerStore[];
-const products = productsData as SellerProduct[];
-const orders = ordersData as SellerOrder[];
-const customers = customersData as Customer[];
-const stats = statsData as SellerStats;
-
-const storeData = stores.find((store) => store.id === 's1');
-if (!storeData) {
-  throw new Error('Sample seller store "s1" was not found.');
-}
-
-const defaultStore: SellerStore = {
-  ...storeData,
-  email: 'contact@lumenaudio.test',
-  phone: '+212 600 000 002',
-  freeShippingOver: 300,
-  returnPolicy: '14-day return policy on unopened items.',
-};
-
-const defaultProducts = products.filter((product) => product.storeId === defaultStore.id);
-const defaultOrders = orders.filter((order) => order.storeId === defaultStore.id);
-const defaultCustomers = customers.filter((customer) => customer.storeId === defaultStore.id);
 
 export function SellerProvider({ children }: SellerProviderProps) {
   const existingContext = useContext(SellerContext);
@@ -51,6 +21,22 @@ export function SellerProvider({ children }: SellerProviderProps) {
 
 function SellerProviderState({ children }: SellerProviderProps) {
   const navigate = useNavigate();
+  const { stores, products, orders, customers, stats } = useDemoData();
+  const storeData = stores.find((store) => store.id === 's1');
+  if (!storeData) {
+    throw new Error('Sample seller store "s1" was not found.');
+  }
+
+  const defaultStore: SellerStore = {
+    ...storeData,
+    email: 'contact@lumenaudio.test',
+    phone: '+212 600 000 002',
+    freeShippingOver: 300,
+    returnPolicy: '14-day return policy on unopened items.',
+  };
+  const defaultProducts = products.filter((product) => product.storeId === defaultStore.id);
+  const defaultOrders = orders.filter((order) => order.storeId === defaultStore.id);
+  const defaultCustomers = customers.filter((customer) => customer.storeId === defaultStore.id);
   const [store, setStore] = useState(defaultStore);
   const [storeVersion, setStoreVersion] = useState(0);
   const [sellerProducts, setSellerProducts] = useState(defaultProducts);

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Check, Heart, ShoppingBag, Truck } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { products, stores } from '../../../data/zahid/catalog';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import ProductGrid from '../../../components/zahid/common/ProductGrid';
 
 function ProductPage() {
+  const { products, stores } = useDemoData();
   const { productId } = useParams<{ productId: string }>();
   const product = productId
     ? products.find((entry) => entry.id === productId)

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { products, stores } from '../../../data/zahid/catalog';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import ProductGrid from '../../../components/zahid/common/ProductGrid';
@@ -10,12 +10,12 @@ import StoreGrid from '../../../components/zahid/common/StoreGrid';
 import heroBg from '../../../assets/backgrounds/hero-bg.webp'
 import sellerBg from '../../../assets/backgrounds/seller-cta-bg.webp'
 
-const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category)))];
-
 function Home() {
+  const { products, stores } = useDemoData();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Everything');
+  const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category)))];
   const searchTerm = search.trim().toLowerCase();
 
   const mostVisited = [...stores]

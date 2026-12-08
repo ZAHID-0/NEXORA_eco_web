@@ -1,7 +1,8 @@
 import React from 'react';
-import users from '../../../data/manal/users.json';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 
 export const ProfileForm: React.FC = () => {
+  const { users } = useDemoData();
   const user = users[0];
   const [firstName, ...lastName] = user.name.split(' ');
 

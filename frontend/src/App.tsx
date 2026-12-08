@@ -22,6 +22,8 @@ import Statistics from './pages/seller/oussama/Statistics'
 import Custumers from './pages/seller/oussama/Custumers'
 import StoreSetings from './pages/seller/oussama/StoreSetings'
 import SellerPortal from './components/oussama/SellerPortal'
+import { DemoDataProvider } from './contexts/data/DemoDataProvider'
+import { ThemeProvider } from './contexts/theme/ThemeProvider'
 
 const pages = [
   { name: 'Home', component: Home },       // 0
@@ -80,17 +82,21 @@ function App() {
   const PageToTest = pageIndexToTest === null ? null : pages[pageIndexToTest].component
 
   return (
-    <BrowserRouter>
-      <MarketplaceProvider>
-        <SellerProvider>
-          <div className="min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500">
-            {PageToTest ? (
-              <PageToTest />
-            ) : <RoutedPages />}
-          </div>
-        </SellerProvider>
-      </MarketplaceProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <DemoDataProvider>
+        <BrowserRouter>
+          <MarketplaceProvider>
+            <SellerProvider>
+              <div className="min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500">
+                {PageToTest ? (
+                  <PageToTest />
+                ) : <RoutedPages />}
+              </div>
+            </SellerProvider>
+          </MarketplaceProvider>
+        </BrowserRouter>
+      </DemoDataProvider>
+    </ThemeProvider>
   )
 }
 

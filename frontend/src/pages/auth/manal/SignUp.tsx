@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Check, Moon, ShoppingBag, Store } from 'lucide-react'
+import { ArrowRight, Check, ShoppingBag, Store } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import logoMark from '../../../assets/logo/logo-mark.svg'
+import ThemeToggle from '../../../components/common/ThemeToggle'
 
 const roles = ['shopper', 'seller'] as const
 const benefits = [
@@ -24,7 +25,7 @@ function SignUp() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-gray-900">
+    <div className="min-h-screen bg-background text-heading">
       <header className="h-[60px] border-b border-gray-200 bg-white">
         <div className="mx-auto flex h-full max-w-[1000px] items-center justify-between px-5">
           <Link to="/" className="flex items-center gap-2">
@@ -33,9 +34,7 @@ function SignUp() {
           </Link>
           <div className="flex items-center gap-4 text-xs text-gray-500">
             <span>Already a member? <Link to="/login" className="font-semibold text-primary hover:underline">Sign in</Link></span>
-            <button type="button" aria-label="Toggle theme" className="grid h-9 w-9 place-items-center rounded-xl border border-gray-200 text-gray-700">
-              <Moon size={16} />
-            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>
@@ -43,7 +42,7 @@ function SignUp() {
       <main className="mx-auto grid min-h-[calc(100vh-60px)] max-w-[1000px] items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_442px] lg:gap-16">
         <section className="hidden max-w-[450px] lg:block">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Find your next favorite</p>
-          <h1 className="mt-5 text-5xl font-bold leading-[1.08] tracking-tight text-[#141d39]">
+          <h1 className="mt-5 text-5xl font-bold leading-[1.08] tracking-tight text-heading">
             Good things start with a little curiosity.
           </h1>
           <p className="mt-5 text-sm leading-6 text-gray-500">
@@ -60,7 +59,7 @@ function SignUp() {
         </section>
 
         <section className="w-full rounded-2xl border border-gray-200 bg-white p-6 shadow-[0_16px_40px_rgba(27,39,75,0.08)] sm:p-8">
-          <h2 className="text-[22px] font-bold tracking-tight text-[#141d39]">Create your account</h2>
+          <h2 className="text-[22px] font-bold tracking-tight text-heading">Create your account</h2>
           <p className="mt-1 text-xs text-gray-500">Just the essentials. You can add more details any time.</p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">

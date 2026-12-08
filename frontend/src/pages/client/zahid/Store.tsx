@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { products, stores } from '../../../data/zahid/catalog';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import Pagination from '../../../components/zahid/common/Pagination';
@@ -12,6 +12,7 @@ const tabs: StoreTab[] = ['Products', 'About', 'Shipping'];
 const productsPerPage = 8;
 
 function StorePage() {
+  const { products, stores } = useDemoData();
   const { storeId } = useParams<{ storeId: string }>();
   const store = storeId
     ? stores.find((entry) => entry.id === storeId)

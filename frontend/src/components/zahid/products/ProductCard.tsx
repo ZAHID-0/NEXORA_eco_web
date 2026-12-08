@@ -18,7 +18,7 @@ function ProductCard({ product }: ProductCardProps) {
   const isFavorite = favoriteProductIds.includes(product.id);
 
   return (
-    <article className='bg-white rounded-lg overflow-hidden relative'>
+    <article className='marketplace-card bg-white rounded-lg overflow-hidden relative'>
       <div className='relative'>
         <Link to={`/product/${product.id}`} aria-label={`View ${product.name}`}>
           <img src={product.image} alt={product.name} className='h-32 w-full object-cover' onError={(event) => { event.currentTarget.src = productPlaceholder; }} />

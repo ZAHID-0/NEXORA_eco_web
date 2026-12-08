@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Filter } from 'lucide-react';
-import { products, stores } from '../../../data/zahid/catalog';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import Pagination from '../../../components/zahid/common/Pagination';
 import ProductGrid from '../../../components/zahid/common/ProductGrid';
 import type { ProductSortOption } from '../../../types/zahid';
 
-const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category)))];
 const sortOptions: ProductSortOption[] = ['recommended', 'price-asc', 'price-desc', 'newest'];
 const productsPerPage = 9;
 
 function Shop() {
+  const { products, stores } = useDemoData();
   const [searchParams, setSearchParams] = useSearchParams();
+  const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category)))];
   const requestedCategory = searchParams.get('category');
   const selectedCategory = categories.find((category) => (
     category.toLowerCase() === requestedCategory?.toLowerCase()

@@ -1,8 +1,9 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-import users from '../../../data/manal/users.json';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 
 export const AddressList: React.FC = () => {
+  const { users } = useDemoData();
   const addresses = users[0].addresses;
 
   return (

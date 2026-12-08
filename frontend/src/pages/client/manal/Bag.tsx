@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { Heart, Minus, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { products, stores } from '../../../data/zahid/catalog';
-import users from '../../../data/manal/users.json';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import emptyBag from '../../../assets/illustrations/empty-bag.svg';
 import PreviewHeader from '../../../components/manal/common/PreviewHeader';
 import AnnouncementBar from '../../../components/manal/common/AnnouncementBar';
 import CheckoutModal from '../../../components/manal/bag/CheckoutModal';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
-import type { CartItem, User } from '../../../types/manal';
+import type { CartItem } from '../../../types/manal';
 
 function Bag() {
+  const { products, stores, users } = useDemoData();
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const { cartItems, savedItems, removeFromCart, updateCartQuantity, saveForLater, moveToCart, removeSavedItem } = useMarketplace();
-  const user = users[0] as User;
+  const user = users[0];
 
   const items = cartItems.flatMap((line) => {
     const product = products.find((entry) => entry.id === line.productId);

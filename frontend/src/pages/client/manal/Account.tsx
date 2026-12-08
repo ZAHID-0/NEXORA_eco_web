@@ -1,12 +1,11 @@
 import { Check, LockKeyhole } from 'lucide-react'
-import users from '../../../data/manal/users.json'
-import orders from '../../../data/oussama/orders.json'
+import { useDemoData } from '../../../contexts/data/DemoDataContext'
 import AccountSidebar from '../../../components/manal/common/AccountSidebar'
 import PreviewHeader from '../../../components/manal/common/PreviewHeader'
-import type { User } from '../../../types/manal'
 
 function Account() {
-  const user = users[0] as User
+  const { users, orders } = useDemoData()
+  const user = users[0]
   const nameParts = user.name.split(' ')
   const activeOrdersCount = orders.filter(
     (order) => order.userId === user.id && ['in_transit', 'processing'].includes(order.status),

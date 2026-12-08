@@ -1,6 +1,8 @@
-import productsData from './products.json';
-import storesData from './stores.json';
+import { fetchProducts } from './products';
+import { fetchStores } from './stores';
 import type { Product, Store } from '../../types/zahid';
 
-export const products: Product[] = productsData;
-export const stores: Store[] = storesData;
+export async function fetchCatalog(): Promise<{ products: Product[]; stores: Store[] }> {
+  const [products, stores] = await Promise.all([fetchProducts(), fetchStores()]);
+  return { products, stores };
+}

@@ -5,7 +5,7 @@ import type { StoreCardProps } from '../../../types/zahid';
 
 function StoreCard({ store, rank }: StoreCardProps) {
   return (
-    <article className='bg-white rounded-lg overflow-hidden'>
+    <article className='marketplace-card bg-white rounded-lg overflow-hidden'>
       <Link to={`/store/${store.id}`} className="block transition hover:shadow-md">
         <div className='relative'>
           <img src={store.banner} alt={store.name} className='h-28 w-full object-cover' />

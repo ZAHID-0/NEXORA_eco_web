@@ -15,3 +15,143 @@
   --color-heading: #111827;
   --color-muted: #64748B;
 }
+
+html {
+  color-scheme: light;
+  --pointer-shadow-color: rgba(36, 55, 87, 0.11);
+  --ambient-shadow-one: rgba(64, 112, 205, 0.045);
+  --ambient-shadow-two: rgba(137, 108, 192, 0.035);
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-background: #162338;
+  --color-surface: #213149;
+  --color-heading: #F1F5F9;
+  --color-muted: #A7B3C5;
+  --color-primary-light: #2A4168;
+  --pointer-shadow-color: rgba(111, 157, 224, 0.12);
+  --ambient-shadow-one: rgba(61, 112, 205, 0.075);
+  --ambient-shadow-two: rgba(129, 99, 194, 0.055);
+
+  --color-gray-50: #213149;
+  --color-gray-100: #2A3A52;
+  --color-gray-200: #3B4D67;
+  --color-gray-300: #4E607A;
+  --color-gray-400: #8290A5;
+  --color-gray-500: #A7B3C5;
+  --color-gray-600: #C0CBD9;
+  --color-gray-700: #D3DCE8;
+  --color-gray-800: #E4EAF2;
+  --color-gray-900: #F1F5F9;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-heading);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.theme-pointer-glow {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.58;
+  filter: blur(30px);
+  background: radial-gradient(
+      520px 430px at var(--pointer-x, 50vw) var(--pointer-y, 42vh),
+      var(--pointer-shadow-color),
+      transparent 76%
+    ),
+    radial-gradient(720px 540px at 12% 14%, var(--ambient-shadow-one), transparent 72%),
+    radial-gradient(760px 580px at 91% 82%, var(--ambient-shadow-two), transparent 74%);
+}
+
+html.dark .theme-pointer-glow {
+  mix-blend-mode: screen;
+}
+
+html:not(.dark) .theme-pointer-glow {
+  mix-blend-mode: multiply;
+}
+
+.marketplace-card {
+  position: relative;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.marketplace-card:hover {
+  z-index: 1;
+  transform: translateY(-3px) scale(1.015);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+html.dark .marketplace-card:hover {
+  box-shadow: 0 14px 30px rgba(3, 8, 18, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-pointer-glow {
+    display: none;
+  }
+
+  .marketplace-card,
+  .marketplace-card:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+html.dark .bg-white,
+html.dark [class~="bg-white/90"],
+html.dark [class~="bg-white/80"],
+html.dark [class~="bg-white/70"],
+html.dark [class~="bg-white/50"] {
+  background-color: var(--color-surface);
+}
+
+html.dark .bg-blue-50,
+html.dark [class~="bg-blue-50/30"] {
+  background-color: #172B4D;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-green-50 {
+  background-color: #12352F;
+}
+
+html.dark .bg-rose-50 {
+  background-color: #3A202D;
+}
+
+html.dark .bg-blue-100 {
+  background-color: #203A64;
+}
+
+html.dark .bg-emerald-100,
+html.dark .bg-green-100 {
+  background-color: #1A493B;
+}
+
+html.dark .bg-rose-100 {
+  background-color: #542838;
+}
+
+html.dark .text-blue-700,
+html.dark .text-primary {
+  color: #7FB0FF;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-green-700 {
+  color: #75D6B0;
+}
+
+html.dark .text-rose-600 {
+  color: #FDA4AF;
+}
+
+html.dark .ring-white {
+  --tw-ring-color: var(--color-surface);
+}

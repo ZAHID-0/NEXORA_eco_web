@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, Moon, Sun, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
+import { Search, ShoppingBag, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
 import type { HeaderProps } from '../../../types/manal';
 import NavTabs from './NavTabs';
+import ThemeToggle from '../../common/ThemeToggle';
 
 export const Header: React.FC<HeaderProps> = ({
   showTabs = true,
@@ -19,7 +20,6 @@ export const Header: React.FC<HeaderProps> = ({
   const searchQuery = searchDraft.locationSearch === location.search
     ? searchDraft.value
     : new URLSearchParams(location.search).get('q') ?? '';
-  const [isDarkMode, setIsDarkMode] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -94,15 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Right Action Icons */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            {/* Dark Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              title="Toggle theme"
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition"
-            >
-              {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            <ThemeToggle />
 
             {/* Shopping Bag */}
             <Link

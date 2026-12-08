@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
-import { stores } from '../../../data/zahid/catalog';
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import CategoryPills from '../../../components/zahid/common/CategoryPills';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import StoreGrid from '../../../components/zahid/common/StoreGrid';
 import type { StoreSortOption } from '../../../types/zahid';
 
-const categories = ['All stores', ...Array.from(new Set(stores.map((store) => store.category)))];
 const sortOptions: StoreSortOption[] = ['visits', 'followers', 'name'];
 
 function Stores() {
+  const { stores } = useDemoData();
   const [search, setSearch] = useState('');
+  const categories = ['All stores', ...Array.from(new Set(stores.map((store) => store.category)))];
   const [selectedCategory, setSelectedCategory] = useState('All stores');
   const [sortBy, setSortBy] = useState<StoreSortOption>('visits');
   const searchTerm = search.trim().toLowerCase();
