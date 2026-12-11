@@ -2,6 +2,7 @@ import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
+import RatingStars from '../common/RatingStars';
 import type { ProductCardProps } from '../../../types/zahid';
 
 const badgeColors: Record<string, string> = {
@@ -14,8 +15,9 @@ const badgeColors: Record<string, string> = {
 };
 
 function ProductCard({ product }: ProductCardProps) {
-  const { favoriteProductIds, toggleFavorite } = useMarketplace();
+  const { favoriteProductIds, toggleFavorite, getProductRating } = useMarketplace();
   const isFavorite = favoriteProductIds.includes(product.id);
+  const rating = getProductRating(product.id, product.rating ?? 0, product.ratingCount ?? 0);
 
   return (
     <article className='marketplace-card bg-white rounded-lg overflow-hidden relative'>
@@ -39,6 +41,12 @@ function ProductCard({ product }: ProductCardProps) {
           <div>
             <p className='text-xs text-gray-400 font-semibold tracking-tight'>{product.category}</p>
             <h3 className='font-bold text-gray-900 text-sm tracking-tight mt-0.5'>{product.name}</h3>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <RatingStars value={rating.rating} />
+              <span className="text-[11px] font-semibold text-gray-500">
+                {rating.rating.toFixed(1)} ({rating.ratingCount})
+              </span>
+            </div>
           </div>
           <div className='flex items-center text-sm font-bold mt-2 gap-3'>
             <p className='text-gray-900'>{product.price} Mad</p>

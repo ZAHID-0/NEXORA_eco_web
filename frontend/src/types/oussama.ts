@@ -27,6 +27,8 @@ export interface SellerProduct {
   label: string | null;
   status: ProductStatus;
   createdAt: string;
+  rating?: number;
+  ratingCount?: number;
 }
 
 export interface SellerStore {

@@ -6,6 +6,7 @@ import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
 import ProductGrid from '../../../components/zahid/common/ProductGrid';
+import RatingStars from '../../../components/zahid/common/RatingStars';
 
 function ProductPage() {
   const { products, stores } = useDemoData();
@@ -14,14 +15,25 @@ function ProductPage() {
     ? products.find((entry) => entry.id === productId)
     : products[0];
   const store = stores.find((entry) => entry.id === product?.storeId);
-  const { favoriteProductIds, toggleFavorite, addToCart } = useMarketplace();
+  const {
+    favoriteProductIds,
+    toggleFavorite,
+    addToCart,
+    getProductRating,
+    rateProduct,
+    ratingError,
+  } = useMarketplace();
   const relatedProducts = products
     .filter((entry) => entry.storeId === product?.storeId && entry.id !== product?.id)
     .slice(0, 4);
   const [selectedColor, setSelectedColor] = useState(product?.colors[0] ?? '');
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [ratingMessage, setRatingMessage] = useState('');
   const isFavorite = product ? favoriteProductIds.includes(product.id) : false;
+  const productRating = product
+    ? getProductRating(product.id, product.rating ?? 0, product.ratingCount ?? 0)
+    : null;
   const discount = product?.oldPrice
     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
     : null;
@@ -42,6 +54,15 @@ function ProductPage() {
     addToCart(product.id, quantity, selectedColor);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
+  }
+
+  function handleRateProduct(rating: number) {
+    if (!product) return;
+    if (rateProduct(product.id, rating)) {
+      setRatingMessage('Thanks! Your rating is saved on this device.');
+    } else {
+      setRatingMessage('');
+    }
   }
 
   return (
@@ -68,7 +89,36 @@ function ProductPage() {
               {product.category} · <Link to={`/store/${store.id}`} className="hover:underline">{store.name}</Link>
             </p>
             <h1 className="mt-1 text-3xl font-bold text-gray-900">{product.name}</h1>
+            {productRating && (
+              <div className="mt-2 flex items-center gap-2">
+                <RatingStars value={productRating.rating} />
+                <span className="text-sm font-semibold text-gray-700">
+                  {productRating.rating.toFixed(1)}
+                </span>
+                <span className="text-xs text-gray-500">
+                  ({productRating.ratingCount} {productRating.ratingCount === 1 ? 'rating' : 'ratings'})
+                </span>
+              </div>
+            )}
           </div>
+
+          {productRating && (
+            <div className="rounded-xl border border-gray-200 bg-white p-4">
+              <p className="text-sm font-bold text-gray-900">
+                {productRating.userRating === null ? 'Rate this product' : 'Your rating'}
+              </p>
+              <div className="mt-2">
+                <RatingStars
+                  value={productRating.userRating ?? 0}
+                  onChange={handleRateProduct}
+                  size={22}
+                />
+              </div>
+              <p aria-live="polite" className={`mt-2 text-xs ${ratingError ? 'text-rose-600' : 'text-gray-500'}`}>
+                {ratingError || ratingMessage || 'Your rating is saved on this device. You can change it anytime.'}
+              </p>
+            </div>
+          )}
 
           <div className="flex items-center gap-3">
             <span className="text-2xl font-bold text-gray-900">{product.price} Mad</span>

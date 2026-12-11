@@ -4,6 +4,7 @@ import { fetchCustomers } from '../../data/oussama/customers';
 import { fetchOrders } from '../../data/oussama/orders';
 import { fetchStats } from '../../data/oussama/stats';
 import { fetchProducts } from '../../data/zahid/products';
+import { fetchProductRatings } from '../../data/zahid/productRatings';
 import { fetchStores } from '../../data/zahid/stores';
 import { DemoDataContext, type DemoData } from './DemoDataContext';
 
@@ -26,18 +27,34 @@ export function DemoDataProvider({ children }: DemoDataProviderProps) {
     async function loadData() {
       setState({ status: 'loading' });
       try {
-        const [users, products, stores, orders, customers, stats] = await Promise.all([
+        const [users, products, productRatings, stores, orders, customers, stats] = await Promise.all([
           fetchUsers(),
           fetchProducts(),
+          fetchProductRatings(),
           fetchStores(),
           fetchOrders(),
           fetchCustomers(),
           fetchStats(),
         ]);
         if (active) {
+          const ratingsByProductId = new Map(
+            productRatings.map((summary) => [summary.productId, summary]),
+          );
           setState({
             status: 'loaded',
-            data: { users, products, stores, orders, customers, stats },
+            data: {
+              users,
+              products: products.map((product) => {
+                const summary = ratingsByProductId.get(product.id);
+                return summary
+                  ? { ...product, rating: summary.rating, ratingCount: summary.ratingCount }
+                  : product;
+              }),
+              stores,
+              orders,
+              customers,
+              stats,
+            },
           });
         }
       } catch (error) {

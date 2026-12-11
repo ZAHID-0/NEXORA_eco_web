@@ -14,6 +14,20 @@ export interface Product {
   label?: string | null;
   createdAt?: string;
   status?: string;
+  rating?: number;
+  ratingCount?: number;
+}
+
+export interface ProductRatingSummary {
+  productId: string;
+  rating: number;
+  ratingCount: number;
+}
+
+export interface ProductRatingDisplay {
+  rating: number;
+  ratingCount: number;
+  userRating: number | null;
 }
 
 export interface Store {
@@ -84,6 +98,8 @@ export interface MarketplaceContextValue {
   followedStoreIds: string[];
   cartItems: CartLine[];
   savedItems: CartLine[];
+  ratingsByProductId: Record<string, number>;
+  ratingError: string | null;
   toggleFavorite: (productId: string) => void;
   toggleFollow: (storeId: string) => void;
   addToCart: (productId: string, quantity?: number, variant?: string) => void;
@@ -92,6 +108,12 @@ export interface MarketplaceContextValue {
   saveForLater: (productId: string, variant?: string) => void;
   moveToCart: (productId: string, variant?: string) => void;
   removeSavedItem: (productId: string, variant?: string) => void;
+  rateProduct: (productId: string, rating: number) => boolean;
+  getProductRating: (
+    productId: string,
+    baseRating: number,
+    baseRatingCount: number,
+  ) => ProductRatingDisplay;
 }
 
 export interface MarketplaceProviderProps {
