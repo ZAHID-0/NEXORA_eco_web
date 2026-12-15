@@ -1,32 +1,15 @@
 import React, { useState } from 'react';
 import { X, CreditCard, Banknote, ShieldCheck } from 'lucide-react';
-import toast from 'react-hot-toast';
-import type { User } from '../../../services/manal/authService';
-import type { CartItem } from './BagItem';
-import { orderService } from '../../../services/manal/orderService';
-
-interface CheckoutModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: (orderId: string) => void;
-  items: CartItem[];
-  user?: User | null;
-  itemsSubtotal: number;
-  shippingFee: number;
-  estimatedTotal: number;
-  clearCart: () => void;
-}
+import type { CheckoutModalProps } from '../../../types/manal';
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   onClose,
-  onSuccess,
   items,
   user = null,
   itemsSubtotal,
   shippingFee,
   estimatedTotal,
-  clearCart,
 }) => {
   const savedAddresses = user?.addresses || [];
   const defaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
@@ -38,52 +21,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [newStreet, setNewStreet] = useState('');
   const [newCity, setNewCity] = useState('');
   const [newPostal, setNewPostal] = useState('');
-  const [isPlacing, setIsPlacing] = useState(false);
+  const [previewMessage, setPreviewMessage] = useState('');
 
   if (!isOpen) return null;
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
+  const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsPlacing(true);
-
-    const selectedAddress = savedAddresses.find((address) => address.id === selectedAddressId);
-    const deliveryAddress = selectedAddressId === 'new'
-      ? `${newStreet}, ${newCity} ${newPostal}, United States`
-      : selectedAddress
-        ? `${selectedAddress.street}, ${selectedAddress.city} ${selectedAddress.postalCode}, ${selectedAddress.country}`
-        : '18 Wythe Avenue, Apt 4B, Brooklyn, NY 11249';
-
-    // Group items for creation
-    const firstItem = items[0];
-    const orderItems = items.map((i) => ({
-      productId: i.productId,
-      name: i.name,
-      qty: i.quantity,
-      price: i.price,
-      image: i.image,
-      variant: i.variant,
-    }));
-
-    const newOrder = orderService.createOrder({
-      userId: user?.id || 'u1',
-      storeId: firstItem?.storeId || 's1',
-      storeName: firstItem?.storeName || 'Nexora Marketplace',
-      status: 'in_transit',
-      statusLabel: 'In transit',
-      items: orderItems,
-      subtotal: itemsSubtotal,
-      shipping: shippingFee,
-      total: estimatedTotal,
-      deliveryDateText: 'Arrives in 3–5 business days',
-      deliveryAddress,
-    });
-
-    setTimeout(() => {
-      setIsPlacing(false);
-      clearCart();
-      toast.success(`Order #${newOrder.id} confirmed!`);
-      onSuccess(newOrder.id);
-    }, 700);
+    setPreviewMessage('Checkout is a visual preview. No order was placed.');
+    // TODO: Call the checkout service when the backend is connected.
   };
 
   return (
@@ -93,7 +38,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div>
             <h3 className="text-xl font-bold text-gray-900">Checkout</h3>
             <p className="text-xs text-gray-500">
-              Review delivery and confirm your order
+              Preview delivery and payment choices
             </p>
           </div>
           <button
@@ -267,8 +212,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
           <div className="flex items-center gap-2 text-gray-500 text-[11px]">
             <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
-            <span>Guaranteed secure payment and buyer protection by Nexora.</span>
+            <span>Payment and order placement will be available when the backend is connected.</span>
           </div>
+
+          {previewMessage && (
+            <p role="status" className="text-center text-xs text-gray-600">
+              {previewMessage}
+            </p>
+          )}
 
           {/* Submit */}
           <div className="flex gap-3">
@@ -281,10 +232,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isPlacing}
-              className="flex-1 py-3 px-4 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition active:scale-[0.99] cursor-pointer disabled:opacity-50"
+              className="flex-1 py-3 px-4 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition active:scale-[0.99] cursor-pointer"
             >
-              {isPlacing ? 'Placing order...' : 'Place Order'}
+              Review checkout
             </button>
           </div>
         </form>

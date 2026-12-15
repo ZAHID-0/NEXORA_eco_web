@@ -1,9 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-
-interface NavTabsProps {
-  activeTab?: string;
-}
+import type { NavTabsProps } from '../../../types/manal';
 
 export const NavTabs: React.FC<NavTabsProps> = () => {
   const location = useLocation();
@@ -23,7 +20,8 @@ export const NavTabs: React.FC<NavTabsProps> = () => {
     if (path === '/') return location.pathname === '/';
     if (path.includes('?')) {
       const [base, query] = path.split('?');
-      return location.pathname === base && location.search.includes(query);
+      const [key, value] = query.split('=');
+      return location.pathname === base && new URLSearchParams(location.search).get(key) === value;
     }
     return location.pathname.startsWith(path);
   };

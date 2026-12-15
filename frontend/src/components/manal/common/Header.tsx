@@ -1,15 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, Moon, Sun, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
-import type { User } from '../../../services/manal/authService';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Search, ShoppingBag, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
+import type { HeaderProps } from '../../../types/manal';
 import NavTabs from './NavTabs';
-
-interface HeaderProps {
-  showTabs?: boolean;
-  user?: User | null;
-  cartCount?: number;
-  onLogout?: () => void;
-}
+import ThemeToggle from '../../common/ThemeToggle';
 
 export const Header: React.FC<HeaderProps> = ({
   showTabs = true,
@@ -18,8 +12,14 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
 }) => {
   const isAuthenticated = Boolean(user);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const location = useLocation();
+  const [searchDraft, setSearchDraft] = useState({
+    value: new URLSearchParams(location.search).get('q') ?? '',
+    locationSearch: location.search,
+  });
+  const searchQuery = searchDraft.locationSearch === location.search
+    ? searchDraft.value
+    : new URLSearchParams(location.search).get('q') ?? '';
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -78,7 +78,10 @@ export const Header: React.FC<HeaderProps> = ({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(event) => setSearchDraft({
+                  value: event.target.value,
+                  locationSearch: location.search,
+                })}
                 placeholder="Search products, stores and more"
                 className="w-full bg-gray-50/90 hover:bg-gray-50 focus:bg-white text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 pl-10 pr-14 py-2.5 rounded-xl border border-gray-200/90 focus:border-primary focus:ring-2 focus:ring-primary/10 transition outline-none"
               />
@@ -91,15 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Right Action Icons */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            {/* Dark Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              title="Toggle theme"
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition"
-            >
-              {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            <ThemeToggle />
 
             {/* Shopping Bag */}
             <Link

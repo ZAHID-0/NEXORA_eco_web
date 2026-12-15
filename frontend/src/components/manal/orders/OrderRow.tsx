@@ -1,13 +1,8 @@
 import React, { useState } from 'react';
 import { Ban, CheckCircle2, Clock, X } from 'lucide-react';
-import type { Order } from '../../../services/manal/orderService';
+import type { OrderRowProps } from '../../../types/manal';
 
-interface OrderRowProps {
-  order: Order;
-  onCancel?: (orderId: string) => void;
-}
-
-export const OrderRow: React.FC<OrderRowProps> = ({ order, onCancel }) => {
+export const OrderRow: React.FC<OrderRowProps> = ({ order }) => {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
   const getStatusBadge = () => {
@@ -68,7 +63,7 @@ export const OrderRow: React.FC<OrderRowProps> = ({ order, onCancel }) => {
 
               <p className="text-xs text-gray-500 mt-1">
                 {order.date} · {totalItemCount} {totalItemCount === 1 ? 'item' : 'items'} ·{' '}
-                <span className="font-medium text-gray-700">{order.storeName}</span>
+                <span className="font-medium text-gray-700">{order.storeName || 'Independent store'}</span>
               </p>
 
               <h4 className="font-semibold text-gray-900 text-sm mt-1 truncate group-hover:text-primary transition-colors">
@@ -107,7 +102,7 @@ export const OrderRow: React.FC<OrderRowProps> = ({ order, onCancel }) => {
                   {getStatusBadge()}
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Ordered on {order.date} from {order.storeName}
+                Ordered on {order.date} from {order.storeName || 'Independent store'}
                 </p>
               </div>
               <button
@@ -182,18 +177,6 @@ export const OrderRow: React.FC<OrderRowProps> = ({ order, onCancel }) => {
 
             {/* Actions */}
             <div className="flex gap-3">
-              {order.status !== 'delivered' && order.status !== 'cancelled' && onCancel && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onCancel(order.id);
-                    setIsDetailOpen(false);
-                  }}
-                  className="py-2.5 px-4 rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                >
-                  Cancel order
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}

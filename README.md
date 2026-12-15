@@ -1,235 +1,277 @@
-# Nexora
+# NEXORA
 
-Nexora is a marketplace of independent stores.
-- **Shoppers** browse stores, open a store to see its products, add items to their bag and see their orders.
-- **Sellers** create their own store, add products and see their statistics and customers.
+NEXORA is a multi-vendor marketplace frontend for discovering independent shops, browsing products, managing a shopping bag, and operating a seller storefront. The repository currently contains the React frontend and demo data; the `backend/` directory is empty and no database or API is connected yet.
 
 ## Project status
 
-| Part | Folder | Status |
-|---|---|---|
-| Front end (React + TypeScript + Tailwind CSS) | `frontend/` | In progress. Data comes from JSON files in `frontend/src/data` |
-| Back end (Laravel) | `backend/` | Not started yet |
+The application is a frontend prototype. Product and store listings come from local JSON files, while cart, saved-item, favorite, follow, and seller edits are held in React state. Sign-up and checkout display preview messages and do not save accounts, place orders, or process payments. Seller changes are not persisted across page reloads.
 
-For now, **everyone works only in `frontend/`**.
+## Proposed database structure
 
-## Team
+> **Status:** This is the recommended database design for a future backend, not an existing schema. The `backend/` directory is empty and no database migrations have been created. The types below are SQL-style and database-neutral; choose concrete types and constraints for the selected database.
 
-| Member | Pages |
-|---|---|
-| Zahid | Home, Stores, Store, Shop, Product |
-| Manal | SignUp, Login, Bag, Orders, Account + layouts + contexts |
-| Oussama | Dashboard, Products, AddProduct, StoreSettings, Statistics, Customers |
+The design covers accounts and addresses, stores and inventory, shopper lists, orders, and payment records. Each order belongs to one store, matching the seller-specific order data used by the frontend. A multi-store checkout can therefore create one order per store.
 
-## Run the front end
+### MCD — conceptual data model
 
-You need [Node.js](https://nodejs.org) and [Git](https://git-scm.com) installed.
+The diagram shows entities and their relationships. `||` means exactly one, `o|` means zero or one, `o{` means zero or many, and `|{` means one or many.
 
+```mermaid
+erDiagram
+    USERS {
+        uuid id PK
+    }
+    ADDRESSES {
+        uuid id PK
+        uuid user_id FK
+    }
+    CATEGORIES {
+        uuid id PK
+    }
+    STORES {
+        uuid id PK
+        uuid owner_id FK
+        uuid category_id FK
+    }
+    PRODUCTS {
+        uuid id PK
+        uuid store_id FK
+        uuid category_id FK
+    }
+    PRODUCT_VARIANTS {
+        uuid id PK
+        uuid product_id FK
+    }
+    CARTS {
+        uuid id PK
+        uuid user_id FK
+    }
+    CART_ITEMS {
+        uuid id PK
+        uuid cart_id FK
+        uuid variant_id FK
+    }
+    SAVED_ITEMS {
+        uuid user_id PK, FK
+        uuid variant_id PK, FK
+    }
+    FAVORITES {
+        uuid user_id PK, FK
+        uuid product_id PK, FK
+    }
+    STORE_FOLLOWS {
+        uuid user_id PK, FK
+        uuid store_id PK, FK
+    }
+    ORDERS {
+        uuid id PK
+        uuid user_id FK
+        uuid store_id FK
+        uuid address_id FK
+    }
+    ORDER_ITEMS {
+        uuid id PK
+        uuid order_id FK
+        uuid variant_id FK
+    }
+    PAYMENTS {
+        uuid id PK
+        uuid order_id FK
+    }
+
+    USERS ||--o{ ADDRESSES : saves
+    USERS ||--o{ STORES : owns
+    CATEGORIES ||--o{ STORES : classifies
+    CATEGORIES ||--o{ PRODUCTS : classifies
+    STORES ||--o{ PRODUCTS : lists
+    PRODUCTS ||--|{ PRODUCT_VARIANTS : offers
+    USERS ||--o| CARTS : has
+    CARTS ||--o{ CART_ITEMS : contains
+    PRODUCT_VARIANTS ||--o{ CART_ITEMS : selected
+    USERS ||--o{ SAVED_ITEMS : saves
+    PRODUCT_VARIANTS ||--o{ SAVED_ITEMS : saved
+    USERS ||--o{ FAVORITES : marks
+    PRODUCTS ||--o{ FAVORITES : favorited
+    USERS ||--o{ STORE_FOLLOWS : follows
+    STORES ||--o{ STORE_FOLLOWS : followed
+    USERS o|--o{ ORDERS : places
+    STORES ||--o{ ORDERS : receives
+    ADDRESSES o|--o{ ORDERS : used_for
+    ORDERS ||--|{ ORDER_ITEMS : contains
+    PRODUCT_VARIANTS ||--o{ ORDER_ITEMS : purchased
+    ORDERS ||--o{ PAYMENTS : paid_by
 ```
-git clone <link of the repository>
-cd <repository folder>
+
+### Tables and columns
+
+`PK` = primary key, `FK` = foreign key, `UNIQUE` = unique constraint, and `NULL` = optional. Use `DECIMAL(12,2)` for money rather than floating-point types. All IDs are UUIDs in this reference design.
+
+#### Accounts and identity
+
+| Table | Columns |
+| --- | --- |
+| **`users`** | `id UUID PK`, `name VARCHAR`, `email VARCHAR UNIQUE`, `password_hash VARCHAR`, `phone VARCHAR NULL`, `avatar_url TEXT NULL`, `role ENUM('shopper','seller')`, `is_active BOOLEAN`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+| **`addresses`** | `id UUID PK`, `user_id UUID FK → users.id`, `label VARCHAR`, `street VARCHAR`, `city VARCHAR`, `postal_code VARCHAR`, `country VARCHAR`, `is_default BOOLEAN`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+
+#### Marketplace and inventory
+
+| Table | Columns |
+| --- | --- |
+| **`categories`** | `id UUID PK`, `name VARCHAR`, `slug VARCHAR UNIQUE`, `category_type ENUM('product','store','both')`, `created_at TIMESTAMP` |
+| **`stores`** | `id UUID PK`, `owner_id UUID FK → users.id`, `category_id UUID FK → categories.id`, `name VARCHAR`, `slug VARCHAR UNIQUE`, `city VARCHAR`, `description TEXT`, `logo_url TEXT NULL`, `banner_url TEXT NULL`, `theme_color VARCHAR NULL`, `shipping_policy TEXT NULL`, `return_policy TEXT NULL`, `contact_email VARCHAR NULL`, `contact_phone VARCHAR NULL`, `free_shipping_threshold DECIMAL(12,2) NULL`, `visit_count INTEGER`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+| **`products`** | `id UUID PK`, `store_id UUID FK → stores.id`, `category_id UUID FK → categories.id`, `name VARCHAR`, `description TEXT`, `price DECIMAL(12,2)`, `old_price DECIMAL(12,2) NULL`, `image_url TEXT NULL`, `label VARCHAR NULL`, `status ENUM('active','draft')`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+| **`product_variants`** | `id UUID PK`, `product_id UUID FK → products.id`, `sku VARCHAR UNIQUE NULL`, `option_name VARCHAR NULL`, `option_value VARCHAR NULL`, `stock INTEGER`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+
+Represent product options (such as color) as variants; products without options can have one default variant. Inventory is recorded per variant, and the product's total stock is the sum of its variants' stock.
+
+#### Shopper lists
+
+| Table | Columns |
+| --- | --- |
+| **`carts`** | `id UUID PK`, `user_id UUID FK → users.id UNIQUE`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+| **`cart_items`** | `id UUID PK`, `cart_id UUID FK → carts.id`, `variant_id UUID FK → product_variants.id`, `quantity INTEGER`, `added_at TIMESTAMP`; add `UNIQUE(cart_id, variant_id)` |
+| **`saved_items`** | `user_id UUID PK, FK → users.id`, `variant_id UUID PK, FK → product_variants.id`, `saved_at TIMESTAMP` |
+| **`favorites`** | `user_id UUID PK, FK → users.id`, `product_id UUID PK, FK → products.id`, `created_at TIMESTAMP` |
+| **`store_follows`** | `user_id UUID PK, FK → users.id`, `store_id UUID PK, FK → stores.id`, `created_at TIMESTAMP` |
+
+#### Orders and payments
+
+| Table | Columns |
+| --- | --- |
+| **`orders`** | `id UUID PK`, `order_number VARCHAR UNIQUE`, `user_id UUID FK → users.id NULL` (allows guest orders), `store_id UUID FK → stores.id`, `address_id UUID FK → addresses.id NULL`, `customer_email VARCHAR NULL`, `shipping_name VARCHAR`, `shipping_phone VARCHAR NULL`, `shipping_street VARCHAR`, `shipping_city VARCHAR`, `shipping_postal_code VARCHAR`, `shipping_country VARCHAR`, `status ENUM('processing','in_transit','delivered','cancelled')`, `subtotal DECIMAL(12,2)`, `shipping_fee DECIMAL(12,2)`, `total DECIMAL(12,2)`, `currency CHAR(3)`, `carrier VARCHAR NULL`, `tracking_number VARCHAR NULL`, `placed_at TIMESTAMP`, `updated_at TIMESTAMP` |
+| **`order_items`** | `id UUID PK`, `order_id UUID FK → orders.id`, `variant_id UUID FK → product_variants.id`, `product_name_snapshot VARCHAR`, `variant_snapshot VARCHAR NULL`, `quantity INTEGER`, `unit_price DECIMAL(12,2)`, `line_total DECIMAL(12,2)` |
+| **`payments`** | `id UUID PK`, `order_id UUID FK → orders.id`, `provider VARCHAR`, `provider_reference VARCHAR UNIQUE NULL`, `amount DECIMAL(12,2)`, `currency CHAR(3)`, `status ENUM('pending','authorized','paid','failed','refunded')`, `paid_at TIMESTAMP NULL`, `created_at TIMESTAMP`, `updated_at TIMESTAMP` |
+
+Order shipping columns are snapshots so an order retains its delivery details if a saved address later changes. The optional customer email also lets sellers contact guest customers. Order-item name, variant, and price columns are snapshots so order history does not change when a product is edited. Keep or soft-delete variants referenced by past orders so their foreign keys remain valid. Store only payment-provider references and statuses here; never store raw card numbers or security codes.
+
+### Data represented by relationships or queries
+
+- **Seller customers** are shoppers with orders for a seller's store; **followers** come from `store_follows`. These are query results, not a separate `customers` table.
+- **Follower totals** come from `store_follows`; order totals and revenue come from `orders` and `order_items`. Dashboard summaries do not need duplicate `stats` tables.
+- The frontend currently shows demo seller statistics. Persisting traffic sources, conversion funnels, or visitor-level analytics would require a separately scoped analytics design.
+- `payments` is included for a future checkout integration; the current frontend does not process payments.
+- Never store a user's plaintext password; `password_hash` must contain a password hash produced by the backend's chosen password-hashing library.
+- Add database checks for positive quantities and non-negative stock/prices, and enforce at most one default address per user.
+
+## Repository structure
+
+```text
+.
+├── backend/                         # Reserved for the future API and database
+├── frontend/
+│   ├── public/                      # Static files served from the site root
+│   │   ├── images/
+│   │   │   ├── products/            # Product photography
+│   │   │   └── stores/              # Store logos and banners
+│   │   ├── favicon.svg
+│   │   ├── icon-192.png
+│   │   ├── apple-touch-icon.png
+│   │   └── og-image.jpg
+│   ├── src/
+│   │   ├── assets/
+│   │   │   ├── backgrounds/         # Hero, auth, section, and seller backgrounds
+│   │   │   ├── illustrations/       # Empty and no-results states
+│   │   │   ├── logo/                # NEXORA logo variants
+│   │   │   └── placeholders/        # Avatar, product, and store image fallbacks
+│   │   ├── components/
+│   │   │   ├── manal/
+│   │   │   │   ├── account/        # AddressList, AddressModal, ProfileForm, SecurityCard
+│   │   │   │   ├── auth/           # LoginForm, SignUpForm, RoleChoice
+│   │   │   │   ├── bag/            # BagGroup, BagItem, CheckoutModal, OrderSummary
+│   │   │   │   ├── common/         # Shopper headers, navigation, and account sidebar
+│   │   │   │   └── orders/         # OrderTabs and OrderRow
+│   │   │   ├── oussama/            # SellerLayout, SellerPortal, StatCard, seller.css
+│   │   │   └── zahid/
+│   │   │       ├── common/         # Marketplace shell, grids, category filters, pagination
+│   │   │       ├── products/       # ProductCard
+│   │   │       └── stores/         # StoreCard and StoreLayout
+│   │   ├── contexts/
+│   │   │   ├── manal/              # Reserved for shopper/account context
+│   │   │   ├── oussama/            # SellerContext and sellerStore
+│   │   │   └── zahid/              # MarketplaceProvider, context, and hook
+│   │   ├── data/                   # Local demo data used instead of an API
+│   │   │   ├── manal/users.json
+│   │   │   ├── oussama/            # costumors.json, orders.json, stats.json
+│   │   │   └── zahid/              # catalog.ts, products.json, stores.json
+│   │   ├── layouts/
+│   │   │   ├── manal/              # AccountLayout, AuthLayout, ClientLayout
+│   │   │   ├── ClientHeader.tsx
+│   │   │   ├── Footer.tsx
+│   │   │   └── SellerHeader.tsx
+│   │   ├── pages/
+│   │   │   ├── auth/manal/         # Login and SignUp
+│   │   │   ├── client/
+│   │   │   │   ├── manal/          # Account, Bag, Orders
+│   │   │   │   └── zahid/          # Home, Shop, Stores, Store, Product
+│   │   │   └── seller/oussama/     # Dashboard, Products, AddProduct, Statistics,
+│   │   │                            # Custumers, StoreSetings
+│   │   ├── types/                  # manal.ts, oussama.ts, zahid.ts
+│   │   ├── App.tsx                 # Routes and application context providers
+│   │   ├── App.css                 # App-level styles
+│   │   ├── index.css               # Global styles
+│   │   └── main.tsx                # React entry point
+│   ├── package.json                # Scripts and dependencies
+│   ├── package-lock.json           # Locked npm dependency versions
+│   ├── vite.config.ts              # Vite configuration
+│   ├── tsconfig*.json               # TypeScript configuration
+│   ├── eslint.config.js             # ESLint configuration
+│   └── README.md                   # Original frontend template notes
+├── .gitignore
+└── README.md
+```
+
+Within `src/`, files are grouped by feature and contributor area: `manal` covers shopper accounts and checkout UI, `oussama` covers the seller portal, and `zahid` covers marketplace browsing. The corresponding `data/` and `types/` folders hold the prototype data and TypeScript contracts. `backend/` is currently empty; there is no API implementation.
+
+## Pages and routes
+
+Routes are declared in `frontend/src/App.tsx`. These pages describe the current frontend experience; they use local demo data and are not connected to a live API.
+
+### Marketplace
+
+| Route | Page | Description |
+| --- | --- | --- |
+| `/` | [Home.tsx](frontend/src/pages/client/zahid/Home.tsx) | Landing page with product/store search, category shortcuts, most-visited stores, featured products, and a seller call to action. |
+| `/shop` | [Shop.tsx](frontend/src/pages/client/zahid/Shop.tsx) | Product catalog with category, price, store, and stock filters; sorting and pagination. Search/category can be passed as URL query parameters. |
+| `/stores` | [Stores.tsx](frontend/src/pages/client/zahid/Stores.tsx) | Store directory with name/city search, category filtering, and sorting by visits, followers, or name. |
+| `/store/:storeId` | [Store.tsx](frontend/src/pages/client/zahid/Store.tsx) | Storefront with Products, About, and Shipping tabs; product category filters and pagination. `/store` opens the first sample store. |
+| `/product/:productId` | [Product.tsx](frontend/src/pages/client/zahid/Product.tsx) | Product details, color and quantity selection, stock display, favorite and add-to-bag actions, store link, and related products. `/product` opens the first sample product. |
+
+### Shopper account and checkout
+
+| Route | Page | Description |
+| --- | --- | --- |
+| `/account` | [Account.tsx](frontend/src/pages/client/manal/Account.tsx) | Displays the sample shopper profile, saved addresses, and account-security preview. Profile details are read-only. |
+| `/orders` | [Orders.tsx](frontend/src/pages/client/manal/Orders.tsx) | Displays sample orders with status filters and search. `/account/orders` is an alias for this page. |
+| `/bag` | [Bag.tsx](frontend/src/pages/client/manal/Bag.tsx) | Groups bag items by store, supports quantity updates and removal, “save for later,” and an order summary. Checkout is a visual preview and does not place an order. |
+
+### Authentication
+
+| Route | Page | Description |
+| --- | --- | --- |
+| `/login` | [Login.tsx](frontend/src/pages/auth/manal/Login.tsx) | Login form and sample-account entry point; no credentials are checked. |
+| `/signup` | [SignUp.tsx](frontend/src/pages/auth/manal/SignUp.tsx) | Registration form with shopper/seller role selection. Submission only displays a preview message; `?role=seller` preselects the seller option. |
+
+### Seller portal
+
+| Route | Page | Description |
+| --- | --- | --- |
+| `/seller` | [Dashboard.tsx](frontend/src/pages/seller/oussama/Dashboard.tsx) | Demo KPI cards, revenue chart, setup checklist, recent orders, and top products. Order status controls update only preview state. |
+| `/seller/products` | [Products.tsx](frontend/src/pages/seller/oussama/Products.tsx) | Product inventory with search, category/status/stock filters, sorting, pagination, and edit, delete, or visibility actions. |
+| `/seller/add-product` | [AddProduct.tsx](frontend/src/pages/seller/oussama/AddProduct.tsx) | Product form for name, category, description, pricing, stock, colors, image, badge, and active/draft status, with a product-card preview. |
+| `/seller/statistics` | [Statistics.tsx](frontend/src/pages/seller/oussama/Statistics.tsx) | Demo revenue, traffic-source, conversion-funnel, and product-performance charts and tables. |
+| `/seller/customers` | [Custumers.tsx](frontend/src/pages/seller/oussama/Custumers.tsx) | Demo audience directory with search and city/type filters, customer order history, and top-city statistics. |
+| `/seller/settings` | [StoreSetings.tsx](frontend/src/pages/seller/oussama/StoreSetings.tsx) | Store identity, branding, location, shipping, returns, and contact form with a storefront preview. Changes are temporary. |
+| `/seller/portal` | [SellerPortal.tsx](frontend/src/components/oussama/SellerPortal.tsx) | Wrapper that displays seller pages through the seller context; the routes above are the standard direct routes. |
+
+Unknown routes currently return to the home page.
+
+## Run the frontend
+
+Requirements: Node.js and npm.
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Open the link shown in the terminal (usually http://localhost:5173).
-
-`npm install` downloads **all the libraries of the project** (listed in `frontend/package.json`), so you never install them one by one. Run it:
-- once after cloning,
-- again every time a teammate adds a library (after you pull their work).
-
-## Libraries used
-
-| Library | Used for |
-|---|---|
-| React + Vite + TypeScript | The app |
-| Tailwind CSS | Design and styles |
-| react-router-dom | Links between pages (routes) |
-| lucide-react | Icons |
-| recharts | Charts (seller pages) |
-
-### Adding a new library
-
-1. Make sure your terminal is in the `frontend` folder.
-2. Run `npm install <library-name>`.
-3. Commit **`package.json` and `package-lock.json`** with your code.
-4. Tell the group. They pull, then run `npm install`.
-
-Never upload `node_modules`: it is ignored on purpose.
-
-## Folder structure (inside `frontend/src`)
-
-Each member works only in the folders with his name.
-
-- `pages/` : zahid, manal, oussama (one file per page)
-- `components/` : zahid, manal, oussama (small pieces used by the pages)
-- `layouts/` : Header, Navbar, Footer, MainLayout, SellerLayout (shared by everyone)
-- `contexts/` : manal (login and bag)
-- `services/` : zahid, manal, oussama (functions that read the data)
-- `data/` : zahid, manal, oussama (fake data in JSON)
-- `App.tsx` : links all the pages together (routes)
-
-### Rules
-
-1. Create and edit files only in the folders with **your name**. You may use (import) files from other people's folders.
-2. Shared files (`App.tsx`, `index.css`, `package.json`, `layouts/`) are changed only after telling the group.
-3. Never work directly on `main`. Always work on your own branch.
-
-## Working with Git and GitHub
-
-### The idea
-
-- `main` is the official version of the project. Nobody works on it directly.
-- Each person creates **their own branch** for each page. A branch is your own copy where you can work without disturbing the others.
-- When the page is finished, you open a **Pull Request** on GitHub. A teammate checks it, then merges it into `main`.
-- Who checks who: Zahid checks Manal, Manal checks Oussama, Oussama checks Zahid.
-
-### The commands and when to use them
-
-| Command | What it does | When to use it |
-|---|---|---|
-| `git clone <link>` | Downloads the project to your computer | **Once**, the first time |
-| `git switch main` | Goes to the main branch | Before creating a new branch |
-| `git pull origin main` | Brings the latest work from `main` | **Every time you start working**, and after a teammate's pull request is merged |
-| `git switch -c yourname-page` | Creates a new branch and goes to it | **Once per page**, before writing code (example: `zahid-home`) |
-| `git switch yourname-page` | Goes back to an existing branch | When you return to your page |
-| `git status` | Shows which files you changed | Any time you are unsure |
-| `git add .` | Selects all your changes for saving | Before every commit |
-| `git commit -m "message"` | Saves your changes on your computer | **Several times per work session**, after something works |
-| `git push` | Sends your saved work to GitHub | **At the end of every work session**, it's also your backup |
-| `git push -u origin yourname-page` | First push of a new branch | Only the **first** push of a branch |
-
-`pull` means "download from GitHub". `push` means "upload to GitHub".
-
-### Start a new page
-
-```
-git switch main
-git pull origin main
-git switch -c zahid-home
-```
-
-### Every work session
-
-```
-git switch zahid-home
-git pull origin main          (get the latest work of the others)
-
-... write your code ...
-
-git add .
-git commit -m "Home: add search bar"
-git push                      (first time on this branch: git push -u origin zahid-home)
-```
-
-### Page finished: open a Pull Request
-
-1. Check that the project runs with no red errors.
-2. Do a last `git add .`, `git commit`, `git push`.
-3. On GitHub, click the yellow **Compare & pull request** banner.
-4. Check `base: main` and `compare: your-branch`. Fill in the template and click **Create pull request**.
-5. The reviewer opens the **Files changed** tab, then clicks **Review changes > Approve**.
-6. Click **Merge pull request** (**Squash and merge**), then **Delete branch**.
-7. Everyone now runs `git switch main` and `git pull origin main`. If a new library was added, also run `npm install`.
-
-### Good habits
-
-- Merge each page as soon as it is finished. Don't keep three weeks of work and merge everything at the end: that creates conflicts.
-- Commit small and often, with a clear message ("Bag: add quantity buttons").
-- Always check which branch you are on (`git status`) before committing. The name must be yours, never `main`.
-
-#
-
-
-
-
-
-nexora-frontend/
-├── .github/
-│   ├── CODEOWNERS
-│   └── pull_request_template.md
-├── public/
-│   └── favicon.svg
-├── src/
-│   ├── main.jsx                       app entry
-│   ├── App.jsx                        
-│   ├── index.css                     
-│   ├── assets/                        logo, images (Zahid)
-│   │
-│   ├── pages/
-│   │   ├── client/                    SHOPPER PAGES
-│   │   │   ├── zahid/
-│   │   │   │   ├── Home.jsx
-│   │   │   │   ├── Stores.jsx
-│   │   │   │   ├── Store.jsx
-│   │   │   │   ├── Shop.jsx
-│   │   │   │   └── Product.jsx
-│   │   │   └── manal/
-│   │   │       ├── Bag.jsx
-│   │   │       ├── Orders.jsx
-│   │   │       └── Account.jsx
-│   │   ├── auth/                      SIGN UP + LOGIN
-│   │   │   └── manal/
-│   │   │       ├── SignUp.jsx
-│   │   │       └── Login.jsx
-│   │   └── seller/                    SELLER PAGES
-│   │       └── oussama/
-│   │           ├── Dashboard.jsx
-│   │           ├── Products.jsx
-│   │           ├── AddProduct.jsx
-│   │           ├── StoreSettings.jsx
-│   │           ├── Statistics.jsx
-│   │           └── Customers.jsx
-│   │
-│   ├── components/
-│   │   ├── zahid/
-│   │   │   ├── common/                Button, Input, Select, Badge, Chip, Modal, ProductCard, StoreCard
-│   │   │   ├── home/                  HeroSearch, CategoryChips, MostVisitedStores, FeaturedProducts, SellerCta
-│   │   │   ├── stores/                StoresToolbar, StoreGrid
-│   │   │   ├── store/                 StoreHeader, StoreTabs, StoreProducts
-│   │   │   ├── shop/                  FilterSidebar, SortSelect, ResultsGrid
-│   │   │   └── product/               Gallery, ProductInfo, SellerCard, MoreFromStore
-│   │   ├── manal/
-│   │   │   ├── common/                Header, AnnouncementBar, NavTabs, AccountSidebar
-│   │   │   ├── auth/                  RoleChoice, SignUpForm, LoginForm
-│   │   │   ├── bag/                   BagGroup, BagItem, OrderSummary, CheckoutModal
-│   │   │   ├── orders/                OrderTabs, OrderRow
-│   │   │   └── account/               ProfileForm, AddressList, AddressModal, SecurityCard
-│   │   └── oussama/
-│   │       ├── common/                Table, SegmentedControl, Toggle, Pagination, StatCard, ChartCard
-│   │       ├── dashboard/             KpiRow, SalesChart, TopProducts, RecentOrders, SetupChecklist
-│   │       ├── products/              ProductsTable, StatusTabs
-│   │       ├── add-product/           ProductForm, PhotoUploader, ColorOptions, PricingBox, ProductPreview
-│   │       ├── store-settings/        IdentityForm, BrandingForm, LandingOptions, ContactForm, StorePreview
-│   │       ├── statistics/            RangeSwitch, RevenueChart, TrafficSources, Funnel, PerformanceTable
-│   │       └── customers/             CustomersTable, TopCities
-│   │
-│   ├── layouts/
-|   |   |── oussama/
-│   │   ├── manal/                     ClientLayout.jsx, AccountLayout.jsx, AuthLayout.jsx
-│   │   └── oussama/                   SellerLayout.jsx
-│   │
-│   ├── context/
-│   │   |── zahid/
-│   │   ├── manal/                     ClientLayout.jsx, AccountLayout.jsx, AuthLayout.jsx
-│   │   └── oussama/                     AuthContext.jsx, CartContext.jsx
-│   │
-│   ├── services/                      read/write data (later replaced by the Laravel API)
-│   │   ├── zahid/                     storeService.js, productService.js
-│   │   ├── manal/                     authService.js
-│   │   └── oussama/                   orderService.js, customerService.js
-│   │
-│   └── data/                          mock data (JSON)
-│       ├── zahid/                     stores.json, products.json
-│       ├── manal/                     users.json
-│       └── oussama/                   orders.json, customers.json
-│
-├── .gitignore
-├── eslint.config.js
-├── index.html
-├── package.json
-├── postcss.config.js
-├── tailwind.config.js
-├── vite.config.js                     contains the "@" alias → src/
-└── README.md

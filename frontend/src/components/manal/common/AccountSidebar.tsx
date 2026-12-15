@@ -1,10 +1,7 @@
 import React from 'react';
 import { Package, User } from 'lucide-react';
-
-interface AccountSidebarProps {
-  activePage: 'orders' | 'profile'
-  activeOrdersCount: number
-}
+import { Link } from 'react-router-dom';
+import type { AccountSidebarProps } from '../../../types/manal';
 
 export const AccountSidebar: React.FC<AccountSidebarProps> = ({ activePage, activeOrdersCount }) => {
   return (
@@ -15,7 +12,7 @@ export const AccountSidebar: React.FC<AccountSidebarProps> = ({ activePage, acti
         </h3>
 
         <nav className="space-y-1">
-          <div className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activePage === 'orders' ? 'bg-blue-50 text-primary' : 'text-gray-600'}`}>
+          <Link to="/orders" className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activePage === 'orders' ? 'bg-blue-50 text-primary' : 'text-gray-600 hover:bg-gray-50'}`}>
             <div className="flex items-center gap-2.5">
               <Package size={17} className="text-current" />
               <span>My orders</span>
@@ -25,12 +22,12 @@ export const AccountSidebar: React.FC<AccountSidebarProps> = ({ activePage, acti
                 {activeOrdersCount}
               </span>
             )}
-          </div>
+          </Link>
 
-          <div className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activePage === 'profile' ? 'bg-blue-50 text-primary' : 'text-gray-600'}`}>
+          <Link to="/account" className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activePage === 'profile' ? 'bg-blue-50 text-primary' : 'text-gray-600 hover:bg-gray-50'}`}>
             <User size={17} className="text-current" />
             <span>Personal details</span>
-          </div>
+          </Link>
         </nav>
       </div>
 

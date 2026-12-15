@@ -1,18 +1,18 @@
 [
   {
-    "id": "u1", "role": "shopper", "name": "Demo Shopper", "email": "shopper@nexora.test", "password": "123456", "phone": "+212 600 000 001", "avatar": null,
+    "id": "u1", "role": "shopper", "name": "Demo Shopper", "email": "shopper@nexora.test", "phone": "+212 600 000 001", "avatar": null,
     "addresses": [
       { "id": "a1", "label": "Home", "street": "12 Rue des Orangers", "city": "Casablanca", "postalCode": "20250", "country": "Morocco", "isDefault": true },
       { "id": "a2", "label": "Work", "street": "5 Avenue Mohammed V", "city": "Rabat", "postalCode": "10000", "country": "Morocco", "isDefault": false }
     ]
   },
   {
-    "id": "u2", "role": "seller", "name": "Demo Seller", "email": "seller@nexora.test", "password": "123456", "phone": "+212 600 000 002", "avatar": null,
+    "id": "u2", "role": "seller", "name": "Demo Seller", "email": "seller@nexora.test", "phone": "+212 600 000 002", "avatar": null,
     "storeId": "s1",
     "addresses": []
   },
   {
-    "id": "u3", "role": "shopper", "name": "Salma Fassi", "email": "salma@nexora.test", "password": "123456", "phone": "+212 600 000 003", "avatar": null,
+    "id": "u3", "role": "shopper", "name": "Salma Fassi", "email": "salma@nexora.test", "phone": "+212 600 000 003", "avatar": null,
     "addresses": [
       { "id": "a3", "label": "Home", "street": "8 Rue Ibn Sina", "city": "Marrakech", "postalCode": "40000", "country": "Morocco", "isDefault": true }
     ]

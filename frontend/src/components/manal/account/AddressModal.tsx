@@ -1,13 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import type { Address } from '../../../services/manal/authService';
-
-interface AddressModalProps {
-  isOpen: boolean;
-  addressToEdit?: Address | null;
-  onClose: () => void;
-  onSave: (data: Omit<Address, 'id'>, id?: string) => Promise<void>;
-}
+import type { AddressModalProps } from '../../../types/manal';
 
 export const AddressModal: React.FC<AddressModalProps> = ({
   isOpen,
