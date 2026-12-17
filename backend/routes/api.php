@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Manal\CatalogProductController;
 use App\Http\Controllers\Manal\CategoryController;
 use App\Http\Controllers\Manal\ImageSearchController;
+use App\Http\Controllers\Manal\ReviewController;
 use App\Http\Controllers\Manal\StoreController;
 use App\Http\Controllers\Oussama\ProductController;
 use App\Http\Controllers\Oussama\ProductLikeController;
@@ -16,7 +17,6 @@ use App\Http\Controllers\Zahid\AuthController;
 use App\Http\Controllers\Zahid\ConversationController;
 use App\Http\Controllers\Zahid\MessageController;
 use App\Http\Controllers\Zahid\OrderController;
-use App\Http\Controllers\Zahid\ReviewController;
 
 
 Route::post('/register', [AuthController::class, 'register']);
