@@ -1,11 +1,7 @@
-import Header from '../components/manal/common/Header'
-import { useMarketplace } from '../contexts/zahid/useMarketplace'
+import Header from '../components/manal/common/Header';
 
 function ClientHeader() {
-  const { cartItems } = useMarketplace()
-  const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0)
-
-  return <Header cartCount={cartCount} />
+  return <Header />;
 }
 
-export default ClientHeader
+export default ClientHeader;

@@ -1,44 +1,60 @@
-import React from 'react';
+// Import useLocation to highlight the active tab and useNavigate to change routes
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { NavTabsProps } from '../../../types/manal';
+// Import DemoDataContext to get product categories dynamically
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 
-export const NavTabs: React.FC<NavTabsProps> = () => {
+// Horizontal navigation tabs bar below the header
+function NavTabs() {
+  // Read the current URL path and query string
   const location = useLocation();
+  // Hook used to navigate when a tab is clicked
   const navigate = useNavigate();
+  // Read products from DemoDataContext to extract category names
+  const { products } = useDemoData();
 
+  // Take up to 4 unique product categories
+  const categories = Array.from(new Set(products.map((product) => product.category))).slice(0, 4);
+
+  // Build the list of tabs: main links + category shortcuts
   const tabs = [
     { label: 'Discover', path: '/' },
     { label: 'Shop all', path: '/shop' },
     { label: 'Stores', path: '/stores' },
-    { label: 'Home & living', path: '/shop?category=Home' },
-    { label: 'Style', path: '/shop?category=Fashion' },
-    { label: 'Beauty', path: '/shop?category=Beauty' },
-    { label: 'Gifts', path: '/shop?category=Stationery' },
+    ...categories.map((category) => ({
+      label: category,
+      path: `/shop?category=${encodeURIComponent(category)}`,
+    })),
   ];
 
-  const isActive = (path: string) => {
+  // Check if a tab matches the current URL
+  function isActive(path: string) {
     if (path === '/') return location.pathname === '/';
     if (path.includes('?')) {
       const [base, query] = path.split('?');
-      const [key, value] = query.split('=');
-      return location.pathname === base && new URLSearchParams(location.search).get(key) === value;
+      const params = new URLSearchParams(query);
+      return (
+        location.pathname === base &&
+        new URLSearchParams(location.search).get('category') === params.get('category')
+      );
     }
-    return location.pathname.startsWith(path);
-  };
+    return location.pathname === path && !new URLSearchParams(location.search).get('category');
+  }
 
   return (
     <div className="border-t border-gray-100 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8">
-        <nav className="flex items-center gap-8 overflow-x-auto no-scrollbar py-2.5 text-xs sm:text-sm">
+      <div className="mx-auto max-w-7xl px-4 sm:px-8">
+        <nav className="no-scrollbar flex items-center gap-8 overflow-x-auto py-2.5 text-xs sm:text-sm">
+          {/* Render each navigation tab button */}
           {tabs.map((tab) => {
             const active = isActive(tab.path);
             return (
               <button
                 key={tab.label}
+                type="button"
                 onClick={() => navigate(tab.path)}
-                className={`whitespace-nowrap transition-colors duration-150 py-1 font-medium cursor-pointer ${
+                className={`cursor-pointer whitespace-nowrap py-1 font-medium transition-colors ${
                   active
-                    ? 'text-primary border-b-2 border-primary font-semibold'
+                    ? 'border-b-2 border-primary font-semibold text-primary'
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
@@ -50,6 +66,6 @@ export const NavTabs: React.FC<NavTabsProps> = () => {
       </div>
     </div>
   );
-};
+}
 
 export default NavTabs;

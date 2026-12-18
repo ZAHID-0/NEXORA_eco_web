@@ -1,112 +1,161 @@
+// Import useState to control whether the checkout modal is open
 import { useState } from 'react';
+// Import icons for quantity controls, saving, and deleting
 import { Heart, Minus, Plus, Trash2 } from 'lucide-react';
+// Import Link for navigation
 import { Link } from 'react-router-dom';
-import { useDemoData } from '../../../contexts/data/DemoDataContext';
+// Import illustration shown when the shopping bag is empty
 import emptyBag from '../../../assets/illustrations/empty-bag.svg';
-import PreviewHeader from '../../../components/manal/common/PreviewHeader';
-import AnnouncementBar from '../../../components/manal/common/AnnouncementBar';
+// Import the checkout preview modal
 import CheckoutModal from '../../../components/manal/bag/CheckoutModal';
+// Import the top announcement bar and header
+import AnnouncementBar from '../../../components/manal/common/AnnouncementBar';
+import Header from '../../../components/manal/common/Header';
+// Import DemoDataContext to look up read-only user, product, and store information
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
+// Import useMarketplace to read and modify cart and saved items
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
+// Import the site footer
+import Footer from '../../../layouts/Footer';
+// Import the CartItem type
 import type { CartItem } from '../../../types/manal';
 
+// Orders reaching $75 qualify for free shipping; otherwise shipping costs $6
+const FREE_SHIPPING_LIMIT = 75;
+const SHIPPING_FEE = 6;
+
+// Shopping Bag page UI component (/bag)
 function Bag() {
-  const { products, stores, users } = useDemoData();
+  // Read static demo user, products, and stores (order creation belongs in the backend)
+  const { users, products, stores } = useDemoData();
+  const user = users[0] ?? null;
+  // Read cart & saved-for-later items and actions from MarketplaceContext
+  const {
+    cartItems,
+    savedItems,
+    removeFromCart,
+    updateCartQuantity,
+    saveForLater,
+    moveToCart,
+    removeSavedItem,
+  } = useMarketplace();
+
+  // Tracks whether the Checkout modal is currently open
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const { cartItems, savedItems, removeFromCart, updateCartQuantity, saveForLater, moveToCart, removeSavedItem } = useMarketplace();
-  const user = users[0];
 
-  const items = cartItems.flatMap((line) => {
-    const product = products.find((entry) => entry.id === line.productId);
-    const store = stores.find((entry) => entry.id === product?.storeId);
-    return product && store ? [{ product, store, quantity: line.quantity, variant: line.variant }] : [];
-  });
-  const savedProducts = savedItems.flatMap((line) => {
-    const product = products.find((entry) => entry.id === line.productId);
-    return product ? [{ product, quantity: line.quantity, variant: line.variant }] : [];
-  });
+  // Match each cart item ID with its full product and store details
+  const bagItems: CartItem[] = [];
+  for (const line of cartItems) {
+    const product = products.find((p) => p.id === line.productId);
+    const store = stores.find((s) => s.id === product?.storeId);
+    if (product && store) {
+      bagItems.push({
+        id: `${product.id}-${line.variant ?? ''}`,
+        productId: product.id,
+        name: product.name,
+        storeId: store.id,
+        storeName: store.name,
+        price: product.price,
+        oldPrice: product.oldPrice,
+        quantity: line.quantity,
+        image: product.image,
+        variant: line.variant,
+      });
+    }
+  }
 
-  const itemCount = items.reduce((total, item) => total + item.quantity, 0);
-  const subtotal = items.reduce((total, item) => total + item.product.price * item.quantity, 0);
-  const shipping = items.length > 0 && subtotal < 75 ? 6 : 0;
+  // Match each saved-for-later item with its product details
+  const savedProducts = savedItems
+    .map((line) => ({
+      product: products.find((p) => p.id === line.productId),
+      variant: line.variant,
+    }))
+    .filter((entry) => entry.product !== undefined);
+
+  // Calculate total item count, subtotal, shipping fee, and final total
+  const itemCount = bagItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = bagItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const shipping = bagItems.length > 0 && subtotal < FREE_SHIPPING_LIMIT ? SHIPPING_FEE : 0;
   const total = subtotal + shipping;
-  const storeIds = [...new Set(items.map((item) => item.store.id))];
+  const amountRemaining = Math.max(0, FREE_SHIPPING_LIMIT - subtotal);
 
-  const checkoutItems: CartItem[] = items.map(({ product, store, quantity, variant }) => ({
-    id: `${product.id}-${variant ?? ''}`,
-    productId: product.id,
-    name: product.name,
-    storeId: store.id,
-    storeName: store.name,
-    price: product.price,
-    oldPrice: product.oldPrice,
-    quantity,
-    image: product.image,
-    variant,
-  }));
+  // Collect unique store IDs so items can be grouped by store
+  const storeIds: string[] = [];
+  for (const item of bagItems) {
+    if (!storeIds.includes(item.storeId)) {
+      storeIds.push(item.storeId);
+    }
+  }
+
+  // Close the checkout preview modal (no frontend order creation or cart clearing)
+  function handleCloseCheckout() {
+    setIsCheckoutOpen(false);
+  }
 
   return (
-    <div className="min-h-screen bg-background text-gray-800">
+    <div className="flex min-h-screen flex-col bg-background text-gray-800">
+      {/* Top announcement banner and main header */}
       <AnnouncementBar />
-      <PreviewHeader user={user} cartCount={itemCount} />
-      <main className="mx-auto max-w-6xl px-5 py-5 sm:px-8">
+      <Header />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:px-8">
+        {/* Breadcrumb navigation */}
         <p className="text-[11px] text-gray-500">
-          Home <span className="px-1.5">/</span>
+          <Link to="/" className="hover:text-primary">Home</Link>
+          <span className="px-1.5">/</span>
           <span className="font-semibold text-gray-800">Shopping bag</span>
         </p>
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your picks, in one place</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900">
-              Shopping bag <span className="text-base font-medium text-gray-500">({itemCount} items)</span>
-            </h1>
-          </div>
-          <p className="text-xs font-medium text-gray-600">✓ <span className="ml-1">Frontend preview</span></p>
-        </div>
 
+        {/* Page title with total item count */}
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-gray-900">
+          Shopping bag <span className="text-base font-medium text-gray-500">({itemCount} items)</span>
+        </h1>
+
+        {/* Main grid: bag items on the left, order summary on the right */}
         <div className="mt-5 grid items-start gap-4 lg:grid-cols-[1fr_320px]">
-          <section aria-label="Bag items" className="space-y-4">
+          <section className="space-y-4">
+            {/* Render one card per store in the bag */}
             {storeIds.map((storeId) => {
-              const storeItems = items.filter((item) => item.store.id === storeId);
-              const store = storeItems[0].store;
-              const storeSubtotal = storeItems.reduce(
-                (sum, item) => sum + item.product.price * item.quantity,
-                0,
-              );
+              const storeItems = bagItems.filter((item) => item.storeId === storeId);
+              const store = stores.find((s) => s.id === storeId);
+              const storeSubtotal = storeItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
               return (
                 <article key={storeId} className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+                  {/* Store header */}
                   <header className="flex items-center gap-2.5 border-b border-gray-100 px-4 py-3">
-                    <Link to={`/store/${store.id}`} className="flex items-center gap-2.5 hover:text-primary">
-                      <img src={store.logo} alt="" className="h-7 w-7 rounded-lg object-cover" />
-                      <h2 className="text-xs font-bold">{store.name}</h2>
+                    <Link to={`/store/${storeId}`} className="flex items-center gap-2.5 hover:text-primary">
+                      {store && <img src={store.logo} alt="" className="h-7 w-7 rounded-lg object-cover" />}
+                      <h2 className="text-xs font-bold">{store?.name ?? 'Store'}</h2>
                     </Link>
-                    <span className="text-[10px] text-gray-500">Independent shop</span>
                   </header>
 
+                  {/* List of items from this store */}
                   <div className="divide-y divide-gray-100 px-4">
-                    {storeItems.map(({ product, quantity, variant }) => (
-                      <div key={`${product.id}-${variant ?? ''}`} className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center">
+                    {storeItems.map((item) => (
+                      <div key={item.id} className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center">
                         <div className="flex min-w-0 items-center gap-3">
-                          <Link to={`/product/${product.id}`} aria-label={`View ${product.name}`}>
-                            <img src={product.image} alt={product.name} className="h-14 w-14 shrink-0 rounded-xl bg-gray-100 object-cover" />
+                          <Link to={`/product/${item.productId}`}>
+                            <img src={item.image} alt={item.name} className="h-14 w-14 rounded-xl bg-gray-100 object-cover" />
                           </Link>
                           <div className="min-w-0">
-                            <Link to={`/product/${product.id}`} className="block truncate text-xs font-semibold text-gray-900 hover:text-primary">{product.name}</Link>
-                            <p className="mt-1 text-[10px] text-gray-500">
-                              {variant ? `Color: ${variant} · ` : ''}{store.shipping}
-                            </p>
+                            <Link to={`/product/${item.productId}`} className="block truncate text-xs font-semibold text-gray-900 hover:text-primary">
+                              {item.name}
+                            </Link>
+                            {item.variant && <p className="mt-0.5 text-[10px] text-gray-500">Color: {item.variant}</p>}
+                            {/* Save for later & Remove buttons */}
                             <div className="mt-1.5 flex gap-3">
                               <button
                                 type="button"
-                                onClick={() => saveForLater(product.id, variant)}
-                                className="flex items-center gap-1 text-[10px] text-gray-500 hover:text-primary"
+                                onClick={() => saveForLater(item.productId, item.variant)}
+                                className="flex cursor-pointer items-center gap-1 text-[10px] text-gray-500 hover:text-primary"
                               >
                                 <Heart size={11} /> Save for later
                               </button>
                               <button
                                 type="button"
-                                onClick={() => removeFromCart(product.id, variant)}
-                                className="flex items-center gap-1 text-[10px] text-gray-500 hover:text-rose-600"
+                                onClick={() => removeFromCart(item.productId, item.variant)}
+                                className="flex cursor-pointer items-center gap-1 text-[10px] text-gray-500 hover:text-rose-600"
                               >
                                 <Trash2 size={11} /> Remove
                               </button>
@@ -114,33 +163,25 @@ function Bag() {
                           </div>
                         </div>
 
+                        {/* Line price and - / + quantity buttons */}
                         <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
-                          <div className="text-right">
-                            <span className="text-xs font-bold text-gray-900">
-                              ${(product.price * quantity).toFixed(2)}
-                            </span>
-                            {product.oldPrice && (
-                              <span className="ml-1.5 text-[10px] text-gray-400 line-through">
-                                ${(product.oldPrice * quantity).toFixed(2)}
-                              </span>
-                            )}
-                          </div>
+                          <span className="text-xs font-bold text-gray-900">
+                            ${(item.price * item.quantity).toFixed(2)}
+                          </span>
                           <div className="flex items-center overflow-hidden rounded-lg border border-gray-200">
                             <button
                               type="button"
-                              aria-label={`Decrease ${product.name} quantity`}
-                              disabled={quantity <= 1}
-                              onClick={() => updateCartQuantity(product.id, quantity - 1, variant)}
-                              className="grid h-7 w-7 place-items-center text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                              disabled={item.quantity <= 1}
+                              onClick={() => updateCartQuantity(item.productId, item.quantity - 1, item.variant)}
+                              className="grid h-7 w-7 cursor-pointer place-items-center text-gray-600 hover:bg-gray-50 disabled:opacity-40"
                             >
                               <Minus size={12} />
                             </button>
-                            <span className="w-7 text-center text-[11px]">{quantity}</span>
+                            <span className="w-7 text-center text-[11px]">{item.quantity}</span>
                             <button
                               type="button"
-                              aria-label={`Increase ${product.name} quantity`}
-                              onClick={() => updateCartQuantity(product.id, quantity + 1, variant)}
-                              className="grid h-7 w-7 place-items-center text-gray-600 hover:bg-gray-50"
+                              onClick={() => updateCartQuantity(item.productId, item.quantity + 1, item.variant)}
+                              className="grid h-7 w-7 cursor-pointer place-items-center text-gray-600 hover:bg-gray-50"
                             >
                               <Plus size={12} />
                             </button>
@@ -150,47 +191,53 @@ function Bag() {
                     ))}
                   </div>
 
+                  {/* Subtotal footer for this store */}
                   <footer className="flex justify-between border-t border-gray-100 bg-gray-50/50 px-4 py-2.5 text-[10px]">
-                    <span className="text-gray-500">{store.name} subtotal</span>
+                    <span className="text-gray-500">{store?.name ?? 'Store'} subtotal</span>
                     <span className="font-bold text-gray-900">${storeSubtotal.toFixed(2)}</span>
                   </footer>
                 </article>
               );
             })}
 
-            {items.length === 0 && (
+            {/* Empty bag illustration when no items are in the bag */}
+            {bagItems.length === 0 && (
               <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
                 <img src={emptyBag} alt="" className="mx-auto h-24 w-24" />
                 <p className="mt-3 text-sm font-semibold text-gray-700">Your shopping bag is empty.</p>
-                <p className="mt-1 text-xs text-gray-500">Add a product to see it here.</p>
-                <Link to="/shop" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-dark">
+                <Link to="/shop" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">
                   Browse products
                 </Link>
               </div>
             )}
 
+            {/* Saved-for-later section */}
             {savedProducts.length > 0 && (
               <section className="rounded-2xl border border-gray-200 bg-white p-4">
                 <h2 className="text-sm font-bold text-gray-900">Saved for later</h2>
                 <div className="mt-3 divide-y divide-gray-100">
-                  {savedProducts.map(({ product, quantity, variant }) => (
-                    <div key={`${product.id}-${variant ?? ''}`} className="flex items-center justify-between gap-3 py-3">
+                  {savedProducts.map(({ product, variant }) => (
+                    <div key={`${product!.id}-${variant ?? ''}`} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <img src={product.image} alt={product.name} className="h-12 w-12 rounded-lg object-cover" />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-gray-900">{product.name}</p>
-                          {variant && <p className="text-[10px] text-gray-500">{variant}</p>}
-                        </div>
+                        <img src={product!.image} alt={product!.name} className="h-12 w-12 rounded-lg object-cover" />
+                        <p className="truncate text-xs font-semibold text-gray-900">{product!.name}</p>
                       </div>
-                      <div className="flex shrink-0 gap-2">
-                        <button type="button" onClick={() => moveToCart(product.id, variant)} className="text-[10px] font-semibold text-primary hover:underline">
+                      <div className="flex shrink-0 items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => moveToCart(product!.id, variant)}
+                          className="cursor-pointer text-[10px] font-semibold text-primary hover:underline"
+                        >
                           Move to bag
                         </button>
-                        <button type="button" onClick={() => removeSavedItem(product.id, variant)} aria-label={`Remove ${product.name} from saved items`} className="text-gray-500 hover:text-rose-600">
+                        <button
+                          type="button"
+                          onClick={() => removeSavedItem(product!.id, variant)}
+                          className="cursor-pointer text-gray-500 hover:text-rose-600"
+                        >
                           <Trash2 size={13} />
                         </button>
                       </div>
-                      <span className="text-xs text-gray-500">Qty {quantity}</span>
                     </div>
                   ))}
                 </div>
@@ -198,31 +245,53 @@ function Bag() {
             )}
           </section>
 
+          {/* Right-side order summary box */}
           <aside className="h-fit rounded-2xl border border-gray-200 bg-white p-4">
             <h2 className="text-sm font-bold text-gray-900">Order summary</h2>
-            <div className="mt-4 space-y-3 text-[11px]">
-              <div className="flex justify-between"><span className="text-gray-500">Items subtotal</span><span>${subtotal.toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Shipping</span><span>{shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}</span></div>
-              <div className="flex justify-between border-t border-gray-100 pt-3 text-xs font-bold"><span>Estimated total</span><span>${total.toFixed(2)}</span></div>
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Items subtotal</span>
+                <span>${subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Shipping</span>
+                <span>{shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}</span>
+              </div>
+              <div className="flex justify-between border-t border-gray-100 pt-3 font-bold">
+                <span>Estimated total</span>
+                <span>${total.toFixed(2)}</span>
+              </div>
             </div>
-            {items.length > 0 && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[10px] font-medium text-emerald-700">✓ Free shipping on orders over $75</p>}
+
+            {/* Free shipping status message */}
+            {bagItems.length > 0 && (
+              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[10px] font-medium text-emerald-700">
+                {shipping === 0
+                  ? `Free shipping unlocked (orders over $${FREE_SHIPPING_LIMIT})`
+                  : `Add $${amountRemaining.toFixed(2)} more for free shipping`}
+              </p>
+            )}
+
+            {/* Button to open the checkout modal */}
             <button
               type="button"
               onClick={() => setIsCheckoutOpen(true)}
-              disabled={items.length === 0}
-              className="mt-4 w-full rounded-lg bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+              disabled={bagItems.length === 0}
+              className="mt-4 w-full cursor-pointer rounded-lg bg-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Continue to checkout <span className="ml-1">→</span>
+              Continue to checkout →
             </button>
-            <p className="mt-2 text-center text-[9px] text-gray-400">Checkout is a frontend preview; no order will be placed.</p>
           </aside>
         </div>
       </main>
 
+      <Footer />
+
+      {/* Checkout preview popup modal */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        items={checkoutItems}
+        onClose={handleCloseCheckout}
+        items={bagItems}
         user={user}
         itemsSubtotal={subtotal}
         shippingFee={shipping}

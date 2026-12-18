@@ -1,0 +1,94 @@
+import { MoveRight, Search } from 'lucide-react'
+import ClientHeader from '../../../layouts/ClientHeader'
+import storesData from "../../../data/zahid/stores.json"
+import productsData from "../../../data/zahid/products.json"
+import StoreCard from '../../../components/zahid/StoreCard'
+import type { Store } from "../../../components/zahid/StoreCard"
+import ProductCard from '../../../components/zahid/ProductCard'
+import type { Product } from "../../../components/zahid/ProductCard"
+import Footer from '../../../layouts/Footer'
+
+
+
+function Home() {
+    const stores = storesData as Store[];
+    const products = productsData as Product[]; 
+    const mostVisited = [...stores].sort((a, b) => b.visits - a.visits).slice(0, 4);
+    const biggestStockProducts = [...products].sort((a, b) => b.stock - a.stock).slice(0, 4)
+
+  return (
+    <div className='min-h-screen w-full flex flex-col bg-background'>
+      <ClientHeader />
+      <main className='px-20 mb-18'>
+        <div className='flex my-6 w-full rounded-xl overflow-hidden'>
+            <div className='bg-primary-light w-1/2 px-8 py-9'>
+                <h4 className='text-[0.5rem] font-bold text-primary tracking-widest'>A MARKETPLACE WITH A LITTLE MORE MEANING</h4>
+                <div className='w-full max-w-3xs my-3 space-y-3'>
+                    <h1 className='text-4xl  text-black font-semibold'>Find your next favorite thing.</h1>
+                    <p className='text-[0.66rem] font-semibold'>A better kind of browse. Meet independent stores, thoughtful makers, and the pieces you'll keep close.</p>
+                </div>
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <div className="relative max-w-lg w-full">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
+                            <input 
+                                type="text" 
+                                className='bg-gray-100 text-[.6rem] w-full h-10 pl-10 pr-4 rounded-lg border outline-none border-gray-200 focus:border-primary focus:border' 
+                                placeholder='Search products, stores and more' 
+                            />
+                            <button className="absolute right-3 top-1/5 bg-primary text-[.6rem] text-white px-3 h-6 rounded-lg hover:bg-blue-700 shrink-0">
+                                Search
+                            </button>
+                        </div>
+                    </div>
+            </div>
+            <div className='w-1/2'>
+                <img src="/og-image.jpg" alt="IMAGE" />
+            </div>
+        </div>
+        
+        {/* Brows your day*/}
+        <div>
+            <h2 className='text-gray-800 font-bold text-2xl'>Brows your day</h2>
+            <p className='text-xs font-semibold'>A few good places to start.</p>
+            <ul className="flex gap-x-8 font-semibold text-sm my-2">
+                    <li className="hover:text-primary hover:cursor-pointer p-2 bg-white rounded-full border-2 border-gray-200">Everything</li>
+                    <li className="hover:text-primary hover:cursor-pointer p-2 bg-white rounded-full border-2 border-gray-200">Home</li>
+                    <li className="hover:text-primary hover:cursor-pointer p-2 bg-white rounded-full border-2 border-gray-200">Style</li>
+                    <li className="hover:text-primary hover:cursor-pointer p-2 bg-white rounded-full border-2 border-gray-200">Sports</li>
+                    <li className="hover:text-primary hover:cursor-pointer p-2 bg-white rounded-full border-2 border-gray-200">Beauty</li>
+                    <li className="hover:text-primary hover:cursor-pointer p-2 bg-white rounded-full border-2 border-gray-200">Techno</li>
+                </ul>
+        </div>
+
+        {/* Most Visited Stores*/}
+        <div>
+            <h2 className='text-gray-800 font-bold text-2xl'>Most visited stores</h2>
+            <p className='text-xs font-semibold'>The independent shops shoppers are exploring this monnth.</p>
+            <div className='grid grid-cols-4 gap-5 my-4'>
+                {mostVisited.map((store) => (<StoreCard key={store.id} store={store} /> ))}
+            </div>
+        </div>
+
+        {/* Good things, right now*/}
+        <div>
+            <h2 className='text-gray-800 font-bold text-2xl'>Good things, right now</h2>
+            <p className='text-xs font-semibold'>Fresh from independent stores.</p>
+            <div className='grid grid-cols-4 gap-5 my-4'>
+                {biggestStockProducts.map((product) => (<ProductCard key={product.id} product={product} /> ))}
+            </div>
+        </div>
+
+        {/*Invite to make store*/}
+        <div className='bg-blue-800 rounded-2xl p-6 relative mt-10 '>
+            <h4 className='font-bold text-[.5rem] tracking-wider text-blue-200 mb-2'>FOR MAKERS AND SHOPS</h4>
+            <h2 className='text-white font-semibold text-xl'>Have something good to share ?</h2>
+            <p className='text-[.5rem] font-bold text-gray-400'>Open your own store on Nexora and reach shoppers who love independent work.</p>
+            <button className='flex absolute top-1/3 right-10 bg-white rounded-lg text-[.6rem] font-extrabold p-2 gap-2'>Open your store <MoveRight className='' size={15} /></button>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  )
+}
+
+export default Home

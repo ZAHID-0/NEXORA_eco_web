@@ -1,74 +1,127 @@
-import { useState, type FormEvent } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import logoMark from '../../../assets/logo/logo-mark.svg'
-import { useDemoData } from '../../../contexts/data/DemoDataContext'
-import ThemeToggle from '../../../components/common/ThemeToggle'
+// Import useState for form inputs and FormEvent type for form submission
+import { useState, type FormEvent } from 'react';
+// Import arrow icon for the submit button
+import { ArrowRight } from 'lucide-react';
+// Import Link for navigation
+import { Link } from 'react-router-dom';
+// Import the Nexora logo image
+import logoMark from '../../../assets/logo/logo-mark.svg';
+// Import the dark/light theme toggle button
+import ThemeToggle from '../../../components/common/ThemeToggle';
 
+// Login page UI component (/login) — authentication will be handled by the backend
 function Login() {
-  const { users } = useDemoData()
-  const sampleEmail = users[0].email
-  const [message, setMessage] = useState('')
+  // UI state for the email and password inputs
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  // UI state for showing a preview message after form submission
+  const [submitted, setSubmitted] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setMessage('Sign-in is a visual preview. Authentication will be available when the backend is connected.')
-    // TODO: Call the authentication service when the backend is connected.
+  // Prevent page reload and display a UI-only notice (no frontend authentication)
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
   }
 
   return (
+    // Full-screen container with theme background and heading text color
     <div className="min-h-screen bg-background text-heading">
+      {/* Top header with logo and link to create a new account */}
       <header className="h-[60px] border-b border-gray-200 bg-white">
         <div className="mx-auto flex h-full max-w-[1000px] items-center justify-between px-5">
+          {/* Clickable logo returning to the home page */}
           <Link to="/" className="flex items-center gap-2">
             <img src={logoMark} alt="" className="h-8 w-8" />
             <span className="text-sm font-bold tracking-[0.18em]">NEXORA</span>
           </Link>
+          {/* Link to Sign Up page + theme toggle */}
           <div className="flex items-center gap-4 text-xs text-gray-500">
-            <span>New to Nexora? <Link to="/signup" className="font-semibold text-primary hover:underline">Create account</Link></span>
+            <span>
+              New to Nexora?{' '}
+              <Link to="/signup" className="font-semibold text-primary hover:underline">
+                Create account
+              </Link>
+            </span>
             <ThemeToggle />
           </div>
         </div>
       </header>
 
+      {/* Main two-column grid: welcome text on left, login card on right */}
       <main className="mx-auto grid min-h-[calc(100vh-60px)] max-w-[1000px] items-center gap-10 px-5 py-10 lg:grid-cols-[1fr_442px] lg:gap-16">
+        {/* Left welcome section (shown on desktop screens) */}
         <section className="hidden max-w-[450px] lg:block">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Your next favorite is waiting</p>
-          <h1 className="mt-5 text-5xl font-bold leading-[1.08] tracking-tight text-heading">A marketplace with a little more meaning.</h1>
-          <p className="mt-5 text-sm leading-6 text-gray-500">Sign in to keep your orders, favorite independent shops, and thoughtful finds together.</p>
-          <p className="mt-6 flex items-center gap-2 text-xs text-gray-600">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-blue-50 text-primary"><Check size={12} /></span>
-            Sample account: {sampleEmail}
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
+            Your next favorite is waiting
+          </p>
+          <h1 className="mt-5 text-5xl font-bold leading-[1.08] tracking-tight text-heading">
+            A marketplace with a little more meaning.
+          </h1>
+          <p className="mt-5 text-sm leading-6 text-gray-500">
+            Sign in to keep your orders, favorite independent shops, and thoughtful finds together.
           </p>
         </section>
 
-        <section className="w-full rounded-2xl border border-gray-200 bg-white p-6 shadow-[0_16px_40px_rgba(27,39,75,0.08)] sm:p-8">
+        {/* Right login card */}
+        <section className="w-full rounded-2xl border border-gray-200 bg-white p-6 shadow-md sm:p-8">
           <h1 className="text-[22px] font-bold tracking-tight text-heading">Welcome back</h1>
           <p className="mt-1 text-xs text-gray-500">Sign in to continue to your Nexora account.</p>
+
+          {/* Login form (UI only) */}
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {/* Show UI-only notice after form submit */}
+            {submitted && (
+              <p role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-primary">
+                Frontend preview only — sign-in will be connected to the backend API.
+              </p>
+            )}
+
+            {/* Email input */}
             <label className="block space-y-1.5 text-[11px] font-semibold">
               Email address
-              <input name="email" type="email" required placeholder={sampleEmail} className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
+              <input
+                name="email"
+                type="email"
+                required
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setSubmitted(false);
+                }}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
+              />
             </label>
+
+            {/* Password input */}
             <label className="block space-y-1.5 text-[11px] font-semibold">
               Password
-              <input name="password" type="password" required placeholder="Your password" className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary" />
+              <input
+                name="password"
+                type="password"
+                required
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setSubmitted(false);
+                }}
+                placeholder="Your password"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
+              />
             </label>
-            <div className="flex items-center justify-between text-[10px]">
-              <span className="text-gray-500">Frontend preview</span>
-              <span className="font-semibold text-primary">Forgot password?</span>
-            </div>
-            <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-semibold text-white shadow-[0_4px_10px_rgba(37,99,235,0.25)] hover:bg-blue-700">
+
+            {/* Submit button */}
+            <button
+              type="submit"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-semibold text-white hover:bg-blue-700"
+            >
               Sign in <ArrowRight size={14} />
             </button>
-            {message && <p role="status" className="text-center text-xs text-gray-600">{message}</p>}
-            {message && <Link to="/account" className="block text-center text-xs font-semibold text-primary hover:underline">Continue to the sample account</Link>}
-            <p className="text-center text-[10px] text-gray-500">Front-end preview only. No account data is checked or saved.</p>
           </form>
         </section>
       </main>
     </div>
-  )
+  );
 }
 
-export default Login
+export default Login;

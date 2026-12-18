@@ -1,218 +1,204 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, ChevronDown, Package, User as UserIcon, LogOut, Store as StoreIcon } from 'lucide-react';
-import type { HeaderProps } from '../../../types/manal';
-import NavTabs from './NavTabs';
+// Import useState and FormEvent from React
+import { useState, type FormEvent } from 'react';
+// Import Link and useNavigate for page navigation
+import { Link, useNavigate } from 'react-router-dom';
+// Import icons for dropdown, logout, orders, search, bag, store, and user
+import {
+  ChevronDown,
+  LogOut,
+  Package,
+  Search,
+  ShoppingBag,
+  Store,
+  User as UserIcon,
+} from 'lucide-react';
+// Import useDemoData to display read-only demo user preview info
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
+// Import useMarketplace to show the live shopping bag item count
+import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
+// Import light/dark theme toggle button
 import ThemeToggle from '../../common/ThemeToggle';
+// Import the category tabs bar shown below the header
+import NavTabs from './NavTabs';
 
-export const Header: React.FC<HeaderProps> = ({
-  showTabs = true,
-  user = null,
-  cartCount = 0,
-  onLogout,
-}) => {
-  const isAuthenticated = Boolean(user);
-  const location = useLocation();
-  const [searchDraft, setSearchDraft] = useState({
-    value: new URLSearchParams(location.search).get('q') ?? '',
-    locationSearch: location.search,
-  });
-  const searchQuery = searchDraft.locationSearch === location.search
-    ? searchDraft.value
-    : new URLSearchParams(location.search).get('q') ?? '';
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+// Props accepted by Header
+interface HeaderProps {
+  showTabs?: boolean; // Set false on pages like Account or Orders to hide category tabs
+}
+
+// Build up to 2 uppercase initials from the user's name
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return parts.map((p) => p[0]).slice(0, 2).join('').toUpperCase() || 'U';
+}
+
+// Main navigation header shared across marketplace and account pages
+function Header({ showTabs = true }: HeaderProps) {
+  // Read read-only demo user preview data (no client-side authentication)
+  const { users } = useDemoData();
+  const user = users[0] ?? null;
+  // Read cart items from MarketplaceContext
+  const { cartItems } = useMarketplace();
+  // Hook used to redirect on search
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsUserMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  // State for the search bar text
+  const [searchQuery, setSearchQuery] = useState('');
+  // State controlling whether the user profile dropdown menu is open
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  // Sum up all item quantities in the shopping bag
+  const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+
+  // Navigate to the Shop page with the entered search query
+  function handleSearch(event: FormEvent) {
+    event.preventDefault();
     if (searchQuery.trim()) {
       navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
     }
-  };
-
-  const getInitials = (name?: string) => {
-    if (!name) return 'AM';
-    return name
-      .split(' ')
-      .map((part) => part[0])
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
-  };
+  }
 
   return (
-    <header className="bg-white border-b border-gray-100 sticky top-0 z-40 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8">
-        <div className="flex h-16 sm:h-18 items-center justify-between gap-4 md:gap-8">
-          {/* Brand Logo */}
-          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="w-8 h-8 rounded-lg bg-primary text-white font-black text-base flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
-              N
+    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
+        {/* Brand logo link to home page */}
+        <Link to="/" className="flex shrink-0 items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-base font-black text-white">
+            N
+          </div>
+          <span className="text-base font-bold tracking-wider text-gray-900">N E X O R A</span>
+        </Link>
+
+        {/* Search form (hidden on small mobile screens) */}
+        <form onSubmit={handleSearch} className="hidden max-w-xl flex-1 md:block">
+          <div className="relative">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search products, stores and more"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-gray-900 outline-none focus:border-primary focus:bg-white"
+            />
+          </div>
+        </form>
+
+        {/* Right-side actions: Theme toggle, Bag link, and User menu or Auth links */}
+        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+          <ThemeToggle />
+
+          {/* Shopping bag link with live count badge */}
+          <Link
+            to="/bag"
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-gray-700 hover:bg-gray-50 hover:text-primary"
+          >
+            <div className="relative">
+              <ShoppingBag size={18} />
+              {cartCount > 0 && (
+                <span className="absolute -right-2 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                  {cartCount}
+                </span>
+              )}
             </div>
-            <span className="font-bold text-gray-900 tracking-wider text-base">
-              N E X O R A
-            </span>
+            <span className="hidden text-xs font-semibold sm:inline">Bag</span>
           </Link>
 
-          {/* Search bar */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex-1 max-w-xl hidden md:flex items-center"
-          >
-            <div className="relative w-full">
-              <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(event) => setSearchDraft({
-                  value: event.target.value,
-                  locationSearch: location.search,
-                })}
-                placeholder="Search products, stores and more"
-                className="w-full bg-gray-50/90 hover:bg-gray-50 focus:bg-white text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 pl-10 pr-14 py-2.5 rounded-xl border border-gray-200/90 focus:border-primary focus:ring-2 focus:ring-primary/10 transition outline-none"
-              />
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 bg-white border border-gray-200 rounded px-1.5 py-0.5 text-[10px] text-gray-400 font-mono shadow-xs pointer-events-none">
-                <span>⌘</span>
-                <span>K</span>
-              </div>
+          {/* Show user dropdown when signed in, or Sign in / Create account links when signed out */}
+          {user ? (
+            <div className="relative">
+              {/* Button that toggles the user menu dropdown */}
+              <button
+                type="button"
+                onClick={() => setMenuOpen(!menuOpen)}
+                className="flex cursor-pointer items-center gap-2 rounded-full p-1 hover:bg-gray-100"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-primary">
+                  {getInitials(user.name)}
+                </div>
+                <span className="hidden max-w-[120px] truncate text-xs font-semibold text-gray-800 lg:inline">
+                  {user.name}
+                </span>
+                <ChevronDown size={14} className="hidden text-gray-500 sm:inline" />
+              </button>
+
+              {/* Dropdown menu */}
+              {menuOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-gray-100 bg-white py-2 shadow-xl">
+                  {/* User name, email, and role */}
+                  <div className="border-b border-gray-100 px-4 py-2">
+                    <p className="truncate text-xs font-bold text-gray-900">{user.name}</p>
+                    <p className="truncate text-[11px] text-gray-500">{user.email}</p>
+                    <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-primary">
+                      {user.role}
+                    </span>
+                  </div>
+
+                  {/* Navigation links */}
+                  <div className="py-1">
+                    <Link
+                      to="/orders"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary"
+                    >
+                      <Package size={14} className="text-gray-400" />
+                      My orders
+                    </Link>
+                    <Link
+                      to="/account"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary"
+                    >
+                      <UserIcon size={14} className="text-gray-400" />
+                      Personal details
+                    </Link>
+                    {/* Show Seller dashboard link only when the user is a seller */}
+                    {user.role === 'seller' && (
+                      <Link
+                        to="/seller"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary"
+                      >
+                        <Store size={14} className="text-gray-400" />
+                        Seller dashboard
+                      </Link>
+                    )}
+                  </div>
+
+                  {/* Sign out link (UI navigation only; auth is handled by the backend) */}
+                  <div className="border-t border-gray-100 pt-1">
+                    <Link
+                      to="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    >
+                      <LogOut size={14} />
+                      Sign out
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
-          </form>
-
-          {/* Right Action Icons */}
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <ThemeToggle />
-
-            {/* Shopping Bag */}
-            <Link
-              to="/bag"
-              className="flex items-center gap-1.5 text-gray-700 hover:text-primary transition py-1.5 px-2 rounded-lg hover:bg-gray-50 relative group"
-            >
-              <div className="relative">
-                <ShoppingBag size={18} className="text-gray-700 group-hover:text-primary transition-colors" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 bg-primary text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white">
-                    {cartCount}
-                  </span>
-                )}
-              </div>
-              <span className="text-xs font-semibold hidden sm:inline text-gray-800 group-hover:text-primary">
-                Bag
-              </span>
-            </Link>
-
-            {/* User Profile / Auth links */}
-            {isAuthenticated && user ? (
-              <div className="relative" ref={dropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  className="flex items-center gap-2 p-1 rounded-full hover:bg-gray-100 transition focus:outline-none"
-                >
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-primary font-bold text-xs flex items-center justify-center ring-1 ring-primary/20">
-                    {getInitials(user.name)}
-                  </div>
-                  <span className="text-xs font-semibold text-gray-800 hidden lg:inline max-w-[120px] truncate">
-                    {user.name}
-                  </span>
-                  <ChevronDown size={14} className="text-gray-500 hidden sm:inline" />
-                </button>
-
-                {/* Dropdown Menu */}
-                {isUserMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="px-4 py-2 border-b border-gray-100">
-                      <p className="text-xs font-bold text-gray-900 truncate">{user.name}</p>
-                      <p className="text-[11px] text-gray-500 truncate">{user.email}</p>
-                      <span className="inline-block mt-1 text-[10px] font-semibold text-primary uppercase bg-blue-50 px-2 py-0.5 rounded-full">
-                        {user.role}
-                      </span>
-                    </div>
-
-                    <div className="py-1">
-                      <Link
-                        to="/account/orders"
-                        onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary transition"
-                      >
-                        <Package size={14} className="text-gray-400" />
-                        My orders
-                      </Link>
-                      <Link
-                        to="/account"
-                        onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary transition"
-                      >
-                        <UserIcon size={14} className="text-gray-400" />
-                        Personal details
-                      </Link>
-
-                      {user.role === 'seller' && (
-                        <Link
-                          to="/seller"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary transition"
-                        >
-                          <StoreIcon size={14} className="text-gray-400" />
-                          Seller dashboard
-                        </Link>
-                      )}
-                    </div>
-
-                    <div className="border-t border-gray-100 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onLogout?.();
-                          setIsUserMenuOpen(false);
-                          navigate('/login');
-                        }}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 transition"
-                      >
-                        <LogOut size={14} />
-                        Sign out
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/login"
-                  className="text-xs font-semibold text-gray-700 hover:text-primary px-3 py-1.5 transition"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  to="/signup"
-                  className="text-xs font-semibold bg-primary hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl transition shadow-xs"
-                >
-                  Create account
-                </Link>
-              </div>
-            )}
-          </div>
+          ) : (
+            /* Links shown when signed out */
+            <div className="flex items-center gap-2">
+              <Link to="/login" className="px-3 py-1.5 text-xs font-semibold text-gray-700 hover:text-primary">
+                Sign in
+              </Link>
+              <Link
+                to="/signup"
+                className="rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Create account
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Categories Bar */}
+      {/* Category tabs bar (shown when showTabs is true) */}
       {showTabs && <NavTabs />}
     </header>
   );
-};
+}
 
 export default Header;
