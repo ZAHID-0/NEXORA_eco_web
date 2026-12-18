@@ -2,48 +2,25 @@
 import { useState, type FormEvent } from 'react';
 // Import arrow icon for the submit button
 import { ArrowRight } from 'lucide-react';
-// Import Link for navigation and useNavigate to redirect after login
-import { Link, useNavigate } from 'react-router-dom';
+// Import Link for navigation
+import { Link } from 'react-router-dom';
 // Import the Nexora logo image
 import logoMark from '../../../assets/logo/logo-mark.svg';
 // Import the dark/light theme toggle button
 import ThemeToggle from '../../../components/common/ThemeToggle';
-// Import useAuth to read available users and call login()
-import { useAuth } from '../../../contexts/manal/useAuth';
 
-// Login page component (/login)
+// Login page UI component (/login) — authentication will be handled by the backend
 function Login() {
-  // Get the list of users and the login() function from AuthContext
-  const { users, login } = useAuth();
-  // Hook used to redirect the user to another route after signing in
-  const navigate = useNavigate();
-
-  // State for the email input (pre-filled with the first user's email)
-  const [email, setEmail] = useState(users[0]?.email ?? '');
-  // State for the password input
+  // UI state for the email and password inputs
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  // State for showing an error message if login fails
-  const [error, setError] = useState('');
+  // UI state for showing a preview message after form submission
+  const [submitted, setSubmitted] = useState(false);
 
-  // Runs when the user submits the login form
+  // Prevent page reload and display a UI-only notice (no frontend authentication)
   function handleSubmit(event: FormEvent) {
-    // Prevent the browser from reloading the page
     event.preventDefault();
-
-    // Try to sign in using the entered email
-    const result = login(email);
-    // If no account matches, display the error message and stop
-    if (!result.ok || !result.user) {
-      setError(result.error ?? 'Could not sign in.');
-      return;
-    }
-
-    // Redirect sellers to the seller dashboard and shoppers to their account page
-    if (result.user.role === 'seller') {
-      navigate('/seller');
-    } else {
-      navigate('/account');
-    }
+    setSubmitted(true);
   }
 
   return (
@@ -83,33 +60,6 @@ function Login() {
           <p className="mt-5 text-sm leading-6 text-gray-500">
             Sign in to keep your orders, favorite independent shops, and thoughtful finds together.
           </p>
-
-          {/* Buttons to quickly fill the email field with any existing user */}
-          <div className="mt-6 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              Quick sign-in
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {users.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => {
-                    // Fill the email input with the clicked user's email and clear errors
-                    setEmail(entry.email);
-                    setError('');
-                  }}
-                  className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium ${
-                    email === entry.email
-                      ? 'border-primary bg-blue-50 text-primary'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  {entry.name} ({entry.role})
-                </button>
-              ))}
-            </div>
-          </div>
         </section>
 
         {/* Right login card */}
@@ -117,12 +67,12 @@ function Login() {
           <h1 className="text-[22px] font-bold tracking-tight text-heading">Welcome back</h1>
           <p className="mt-1 text-xs text-gray-500">Sign in to continue to your Nexora account.</p>
 
-          {/* Login form */}
+          {/* Login form (UI only) */}
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            {/* Show validation/login error if one occurred */}
-            {error && (
-              <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
-                {error}
+            {/* Show UI-only notice after form submit */}
+            {submitted && (
+              <p role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-primary">
+                Frontend preview only — sign-in will be connected to the backend API.
               </p>
             )}
 
@@ -136,7 +86,7 @@ function Login() {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  setError('');
+                  setSubmitted(false);
                 }}
                 placeholder="you@example.com"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
@@ -151,7 +101,10 @@ function Login() {
                 type="password"
                 required
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setSubmitted(false);
+                }}
                 placeholder="Your password"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
               />

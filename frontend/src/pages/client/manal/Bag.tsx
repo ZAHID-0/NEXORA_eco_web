@@ -2,19 +2,17 @@
 import { useState } from 'react';
 // Import icons for quantity controls, saving, and deleting
 import { Heart, Minus, Plus, Trash2 } from 'lucide-react';
-// Import Link and useNavigate for navigation
-import { Link, useNavigate } from 'react-router-dom';
+// Import Link for navigation
+import { Link } from 'react-router-dom';
 // Import illustration shown when the shopping bag is empty
 import emptyBag from '../../../assets/illustrations/empty-bag.svg';
-// Import the checkout confirmation modal
+// Import the checkout preview modal
 import CheckoutModal from '../../../components/manal/bag/CheckoutModal';
 // Import the top announcement bar and header
 import AnnouncementBar from '../../../components/manal/common/AnnouncementBar';
 import Header from '../../../components/manal/common/Header';
-// Import DemoDataContext to look up product and store information
+// Import DemoDataContext to look up read-only user, product, and store information
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-// Import useAuth to read the active user and place orders
-import { useAuth } from '../../../contexts/manal/useAuth';
 // Import useMarketplace to read and modify cart and saved items
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 // Import the site footer
@@ -26,14 +24,11 @@ import type { CartItem } from '../../../types/manal';
 const FREE_SHIPPING_LIMIT = 75;
 const SHIPPING_FEE = 6;
 
-// Shopping Bag page component (/bag)
+// Shopping Bag page UI component (/bag)
 function Bag() {
-  // Hook used to navigate to /orders after checkout
-  const navigate = useNavigate();
-  // Read all products and stores from demo data
-  const { products, stores } = useDemoData();
-  // Read the active user and placeOrder() from AuthContext
-  const { user, placeOrder } = useAuth();
+  // Read static demo user, products, and stores (order creation belongs in the backend)
+  const { users, products, stores } = useDemoData();
+  const user = users[0] ?? null;
   // Read cart & saved-for-later items and actions from MarketplaceContext
   const {
     cartItems,
@@ -92,20 +87,9 @@ function Bag() {
     }
   }
 
-  // Create the order(s) and clear every item from the bag
-  function handleConfirmOrder() {
-    placeOrder(bagItems, shipping);
-    for (const line of cartItems) {
-      removeFromCart(line.productId, line.variant);
-    }
-  }
-
-  // Close the checkout modal and redirect to /orders if the bag was emptied
+  // Close the checkout preview modal (no frontend order creation or cart clearing)
   function handleCloseCheckout() {
     setIsCheckoutOpen(false);
-    if (cartItems.length === 0) {
-      navigate('/orders');
-    }
   }
 
   return (
@@ -303,7 +287,7 @@ function Bag() {
 
       <Footer />
 
-      {/* Checkout popup modal */}
+      {/* Checkout preview popup modal */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
         onClose={handleCloseCheckout}
@@ -312,7 +296,6 @@ function Bag() {
         itemsSubtotal={subtotal}
         shippingFee={shipping}
         estimatedTotal={total}
-        onConfirmOrder={handleConfirmOrder}
       />
     </div>
   );

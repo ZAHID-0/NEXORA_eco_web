@@ -2,21 +2,21 @@
 import { useState, type FormEvent } from 'react';
 // Import close (X) icon
 import { X } from 'lucide-react';
-// Import Address types
-import type { Address, AddressInput } from '../../../types/manal';
+// Import Address type for UI display
+import type { Address } from '../../../types/manal';
 
 // Props accepted by AddressModal
 interface AddressModalProps {
-  addressToEdit?: Address | null; // Existing address when editing, or null when adding
+  addressToEdit?: Address | null; // Existing address when previewing edit mode, or null when adding
   onClose: () => void; // Function to close the modal
-  onSave: (data: AddressInput, id?: string) => void; // Callback to save the form data
+  onSubmitPreview?: () => void; // Optional callback after closing the UI-only form
 }
 
 // Preset label buttons shown at the top of the form
 const addressLabels = ['Home', 'Work', 'Studio', 'Other'];
 
-// Popup modal for adding or editing a shipping address
-function AddressModal({ addressToEdit, onClose, onSave }: AddressModalProps) {
+// Popup modal UI for adding or editing a shipping address (backend handles saving)
+function AddressModal({ addressToEdit, onClose, onSubmitPreview }: AddressModalProps) {
   // Input states initialized from addressToEdit (or empty defaults for a new address)
   const [label, setLabel] = useState(addressToEdit?.label ?? 'Home');
   const [street, setStreet] = useState(addressToEdit?.street ?? '');
@@ -25,21 +25,10 @@ function AddressModal({ addressToEdit, onClose, onSave }: AddressModalProps) {
   const [country, setCountry] = useState(addressToEdit?.country ?? 'Morocco');
   const [isDefault, setIsDefault] = useState(addressToEdit?.isDefault ?? false);
 
-  // Called when the user clicks Save address
+  // Close the modal after submitting the UI form (no frontend CRUD)
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onSave(
-      {
-        label: label.trim() || 'Home',
-        street: street.trim(),
-        city: city.trim(),
-        postalCode: postalCode.trim(),
-        country: country.trim(),
-        isDefault,
-      },
-      addressToEdit?.id,
-    );
-    // Close the modal after saving
+    onSubmitPreview?.();
     onClose();
   }
 

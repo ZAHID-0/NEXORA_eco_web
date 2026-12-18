@@ -1,43 +1,38 @@
 // Import useState and FormEvent from React
 import { useState, type FormEvent } from 'react';
 // Import icons for profile and address actions
-import { Check, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
-// Import Link for navigating to login when signed out
+import { Info, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+// Import Link for navigating to login when no demo user is available
 import { Link } from 'react-router-dom';
-// Import the modal used to add or edit a shipping address
+// Import the modal used to preview adding or editing a shipping address
 import AddressModal from '../../../components/manal/account/AddressModal';
 // Import the left navigation sidebar
 import AccountSidebar from '../../../components/manal/common/AccountSidebar';
 // Import the top header
 import Header from '../../../components/manal/common/Header';
-// Import useAuth to access and update the user's profile and addresses
-import { useAuth } from '../../../contexts/manal/useAuth';
-// Import Address types
-import type { Address, AddressInput } from '../../../types/manal';
+// Import read-only demo data (no frontend auth or CRUD mutations)
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
+// Import Address type for UI display
+import type { Address } from '../../../types/manal';
 
-// Account page component (/account)
+// Account page UI component (/account)
 function Account() {
-  // Read current user, orders, and profile/address update functions from AuthContext
-  const {
-    user,
-    orders,
-    updateProfile,
-    addAddress,
-    updateAddress,
-    deleteAddress,
-    setDefaultAddress,
-  } = useAuth();
+  // Read static demo user and orders (profile/address CRUD belongs in the backend)
+  const { users, orders } = useDemoData();
+  const user = users[0] ?? null;
 
-  // State for profile form inputs
+  // UI state for profile form inputs
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
-  // Shows a "Changes saved" confirmation badge after saving
-  const [saved, setSaved] = useState(false);
+  // Shows a UI-only notice when the user clicks Save changes
+  const [savedNotice, setSavedNotice] = useState(false);
+  // Shows a UI-only notice when address actions are clicked
+  const [addressNotice, setAddressNotice] = useState('');
 
-  // State for opening the Add/Edit Address modal
+  // State for opening the Add/Edit Address modal preview
   const [modalOpen, setModalOpen] = useState(false);
-  // Holds the address being edited, or null when adding a new address
+  // Holds the address being previewed in edit mode, or null when adding
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
 
   // Count active orders for the badge in the sidebar
@@ -79,22 +74,10 @@ function Account() {
     .join('')
     .toUpperCase();
 
-  // Save the edited profile details to AuthContext
+  // Show a UI-only notice on profile submit (backend handles saving)
   function handleSaveProfile(event: FormEvent) {
     event.preventDefault();
-    updateProfile(name.trim() || user!.name, email.trim(), phone.trim());
-    setSaved(true);
-  }
-
-  // Save a newly added or edited address
-  function handleSaveAddress(data: AddressInput, id?: string) {
-    if (id) {
-      // Update the existing address when an id is provided
-      updateAddress(id, data);
-    } else {
-      // Otherwise create a new address
-      addAddress(data);
-    }
+    setSavedNotice(true);
   }
 
   return (
@@ -138,7 +121,7 @@ function Account() {
                         value={name}
                         onChange={(event) => {
                           setName(event.target.value);
-                          setSaved(false);
+                          setSavedNotice(false);
                         }}
                         required
                         className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-primary"
@@ -153,7 +136,7 @@ function Account() {
                         value={email}
                         onChange={(event) => {
                           setEmail(event.target.value);
-                          setSaved(false);
+                          setSavedNotice(false);
                         }}
                         required
                         className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-primary"
@@ -168,27 +151,27 @@ function Account() {
                         value={phone}
                         onChange={(event) => {
                           setPhone(event.target.value);
-                          setSaved(false);
+                          setSavedNotice(false);
                         }}
                         className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-primary"
                       />
                     </label>
                   </div>
 
-                  {/* Save button and confirmation message */}
-                  <div className="mt-4 flex items-center gap-3">
+                  {/* Save button and UI-only notice */}
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button
                       type="submit"
                       className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
                     >
                       Save changes
                     </button>
-                    {saved && (
+                    {savedNotice && (
                       <span
                         role="status"
-                        className="flex items-center gap-1 text-xs font-medium text-emerald-700"
+                        className="flex items-center gap-1 text-xs font-medium text-primary"
                       >
-                        <Check size={14} /> Changes saved
+                        <Info size={14} /> UI preview only — updates will be handled by the backend
                       </span>
                     )}
                   </div>
@@ -203,10 +186,11 @@ function Account() {
                         Addresses available during checkout.
                       </p>
                     </div>
-                    {/* Open modal to add a new address */}
+                    {/* Open modal to preview adding a new address */}
                     <button
                       type="button"
                       onClick={() => {
+                        setAddressNotice('');
                         setEditingAddress(null);
                         setModalOpen(true);
                       }}
@@ -215,6 +199,15 @@ function Account() {
                       <Plus size={14} /> Add address
                     </button>
                   </div>
+
+                  {addressNotice && (
+                    <p
+                      role="status"
+                      className="mt-3 flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-primary"
+                    >
+                      <Info size={14} /> {addressNotice}
+                    </p>
+                  )}
 
                   {/* Show empty state if there are no addresses yet */}
                   {user.addresses.length === 0 ? (
@@ -251,11 +244,12 @@ function Account() {
                             {address.country}
                           </p>
 
-                          {/* Edit, Set Default, and Delete buttons */}
+                          {/* Edit, Set Default, and Delete UI buttons */}
                           <div className="mt-3 flex items-center gap-3 text-[11px] font-semibold">
                             <button
                               type="button"
                               onClick={() => {
+                                setAddressNotice('');
                                 setEditingAddress(address);
                                 setModalOpen(true);
                               }}
@@ -266,7 +260,11 @@ function Account() {
                             {!address.isDefault && (
                               <button
                                 type="button"
-                                onClick={() => setDefaultAddress(address.id)}
+                                onClick={() =>
+                                  setAddressNotice(
+                                    'UI preview only — default address updates will be handled by the backend.',
+                                  )
+                                }
                                 className="cursor-pointer text-primary hover:underline"
                               >
                                 Set default
@@ -274,7 +272,11 @@ function Account() {
                             )}
                             <button
                               type="button"
-                              onClick={() => deleteAddress(address.id)}
+                              onClick={() =>
+                                setAddressNotice(
+                                  'UI preview only — deleting addresses will be handled by the backend.',
+                                )
+                              }
                               className="ml-auto inline-flex cursor-pointer items-center gap-1 text-gray-400 hover:text-rose-600"
                             >
                               <Trash2 size={11} /> Delete
@@ -310,13 +312,17 @@ function Account() {
         </main>
       </div>
 
-      {/* Add/Edit Address modal */}
+      {/* Add/Edit Address modal preview */}
       {modalOpen && (
         <AddressModal
           key={editingAddress?.id ?? 'new'}
           addressToEdit={editingAddress}
           onClose={() => setModalOpen(false)}
-          onSave={handleSaveAddress}
+          onSubmitPreview={() =>
+            setAddressNotice(
+              'UI preview only — saving addresses will be handled by the backend.',
+            )
+          }
         />
       )}
     </div>

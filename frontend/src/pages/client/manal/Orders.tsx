@@ -10,10 +10,8 @@ import productPlaceholder from '../../../assets/placeholders/product.svg';
 import AccountSidebar from '../../../components/manal/common/AccountSidebar';
 // Import the top site header
 import Header from '../../../components/manal/common/Header';
-// Import DemoDataContext to look up product images and store names
+// Import DemoDataContext to read static demo user, orders, products, and stores
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-// Import useAuth to read the active user and orders
-import { useAuth } from '../../../contexts/manal/useAuth';
 // Import TypeScript types for order filters and order items
 import type { OrderFilterStatus } from '../../../types/manal';
 import type { OrderStatus, SellerOrder } from '../../../types/oussama';
@@ -35,12 +33,11 @@ function getStatusBadge(status: OrderStatus) {
   return { label: 'Cancelled', style: 'bg-rose-50 text-rose-600' };
 }
 
-// Orders page component (/orders and /account/orders)
+// Orders page UI component (/orders and /account/orders)
 function Orders() {
-  // Get the current user and orders list from AuthContext
-  const { user, orders } = useAuth();
-  // Get products and stores so we can show store names and product images
-  const { products, stores } = useDemoData();
+  // Read static demo user, orders, products, and stores (no frontend auth or CRUD)
+  const { users, orders, products, stores } = useDemoData();
+  const user = users[0] ?? null;
 
   // Active status filter tab
   const [activeFilter, setActiveFilter] = useState<OrderFilterStatus>('all');

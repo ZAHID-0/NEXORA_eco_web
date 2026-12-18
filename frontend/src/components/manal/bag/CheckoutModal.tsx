@@ -10,14 +10,13 @@ interface CheckoutModalProps {
   isOpen: boolean; // True when the modal should be shown
   onClose: () => void; // Function to close the modal
   items: CartItem[]; // Items currently in the bag
-  user: User | null; // Signed-in user (used to list saved addresses)
+  user: User | null; // Demo user (used to display saved addresses)
   itemsSubtotal: number; // Sum of item prices before shipping
   shippingFee: number; // Shipping cost
   estimatedTotal: number; // Subtotal + shippingFee
-  onConfirmOrder: () => void; // Callback that creates the order and clears the bag
 }
 
-// Popup modal for picking a delivery address, payment method, and placing the order
+// Popup modal UI for picking a delivery address and payment method (order creation belongs in backend)
 function CheckoutModal({
   isOpen,
   onClose,
@@ -26,7 +25,6 @@ function CheckoutModal({
   itemsSubtotal,
   shippingFee,
   estimatedTotal,
-  onConfirmOrder,
 }: CheckoutModalProps) {
   // Read the user's saved addresses and find the default one
   const savedAddresses = user?.addresses ?? [];
@@ -46,11 +44,16 @@ function CheckoutModal({
   // Do not render anything while closed
   if (!isOpen) return null;
 
-  // Confirm the order and show the success screen
+  // Switch to the UI-only confirmation view (no backend order creation)
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onConfirmOrder();
     setPlaced(true);
+  }
+
+  // Reset confirmation view when closing the modal
+  function handleClose() {
+    setPlaced(false);
+    onClose();
   }
 
   return (
@@ -64,7 +67,7 @@ function CheckoutModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close checkout"
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
           >
@@ -72,20 +75,20 @@ function CheckoutModal({
           </button>
         </div>
 
-        {/* Show confirmation screen after placing order, otherwise show checkout form */}
+        {/* Show confirmation screen preview after submit, otherwise show checkout form */}
         {placed ? (
           <div className="py-8 text-center">
             <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
-            <h4 className="mt-3 text-lg font-bold text-gray-900">Order placed</h4>
+            <h4 className="mt-3 text-lg font-bold text-gray-900">Checkout preview complete</h4>
             <p className="mt-1 text-xs text-gray-500">
-              Your order has been added to your order history.
+              Order placement will be handled by the backend API.
             </p>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="mt-5 cursor-pointer rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
             >
-              View my orders
+              Close
             </button>
           </div>
         ) : (
@@ -249,14 +252,14 @@ function CheckoutModal({
             {/* Info note */}
             <div className="flex items-center gap-2 text-[11px] text-gray-500">
               <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
-              <span>Your order will appear immediately in My orders.</span>
+              <span>UI preview only — orders will be submitted to the backend.</span>
             </div>
 
             {/* Cancel and Place Order buttons */}
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="flex-1 cursor-pointer rounded-xl border border-gray-200 px-4 py-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
               >
                 Cancel

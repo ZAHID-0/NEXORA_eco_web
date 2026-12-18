@@ -12,8 +12,8 @@ import {
   Store,
   User as UserIcon,
 } from 'lucide-react';
-// Import useAuth to display the signed-in user and sign out
-import { useAuth } from '../../../contexts/manal/useAuth';
+// Import useDemoData to display read-only demo user preview info
+import { useDemoData } from '../../../contexts/data/DemoDataContext';
 // Import useMarketplace to show the live shopping bag item count
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 // Import light/dark theme toggle button
@@ -34,11 +34,12 @@ function getInitials(name: string) {
 
 // Main navigation header shared across marketplace and account pages
 function Header({ showTabs = true }: HeaderProps) {
-  // Read the active user and logout() from AuthContext
-  const { user, logout } = useAuth();
+  // Read read-only demo user preview data (no client-side authentication)
+  const { users } = useDemoData();
+  const user = users[0] ?? null;
   // Read cart items from MarketplaceContext
   const { cartItems } = useMarketplace();
-  // Hook used to redirect on search or sign out
+  // Hook used to redirect on search
   const navigate = useNavigate();
 
   // State for the search bar text
@@ -163,20 +164,16 @@ function Header({ showTabs = true }: HeaderProps) {
                     )}
                   </div>
 
-                  {/* Sign out button */}
+                  {/* Sign out link (UI navigation only; auth is handled by the backend) */}
                   <div className="border-t border-gray-100 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        logout();
-                        setMenuOpen(false);
-                        navigate('/login');
-                      }}
-                      className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    <Link
+                      to="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
                     >
                       <LogOut size={14} />
                       Sign out
-                    </button>
+                    </Link>
                   </div>
                 </div>
               )}

@@ -2,14 +2,12 @@
 import { useState, type FormEvent } from 'react';
 // Import icons for UI feedback and buttons
 import { ArrowRight, Check, ShoppingBag, Store } from 'lucide-react';
-// Import routing helpers to read query params and navigate
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+// Import routing helpers to read query params
+import { Link, useSearchParams } from 'react-router-dom';
 // Import the Nexora logo image
 import logoMark from '../../../assets/logo/logo-mark.svg';
 // Import the light/dark theme toggle button
 import ThemeToggle from '../../../components/common/ThemeToggle';
-// Import useAuth to call register()
-import { useAuth } from '../../../contexts/manal/useAuth';
 // Import the UserRole type ('shopper' | 'seller')
 import type { UserRole } from '../../../types/manal';
 
@@ -20,47 +18,26 @@ const benefits = [
   'Open your own store in minutes',
 ];
 
-// Sign Up page component (/signup)
+// Sign Up page UI component (/signup) — account creation will be handled by the backend
 function SignUp() {
   // Read URL query parameters (for example ?role=seller)
   const [searchParams] = useSearchParams();
-  // Hook used to redirect after creating an account
-  const navigate = useNavigate();
-  // Get the register() function from AuthContext
-  const { register } = useAuth();
 
   // Pre-select seller if ?role=seller is in the URL, otherwise default to shopper
   const startingRole: UserRole = searchParams.get('role') === 'seller' ? 'seller' : 'shopper';
 
-  // Form input states
+  // UI form input states
   const [role, setRole] = useState<UserRole>(startingRole);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
 
-  // Runs when the user submits the registration form
+  // Prevent page reload and display a UI-only notice (no frontend registration)
   function handleSubmit(event: FormEvent) {
-    // Stop the browser from reloading the page
     event.preventDefault();
-
-    // Combine first and last name and register the new user
-    const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
-    const result = register(fullName, email, role);
-
-    // Show error if email is already taken
-    if (!result.ok) {
-      setError(result.error ?? 'Could not create account.');
-      return;
-    }
-
-    // Redirect to seller hub or shopper account based on chosen role
-    if (role === 'seller') {
-      navigate('/seller');
-    } else {
-      navigate('/account');
-    }
+    setSubmitted(true);
   }
 
   return (
@@ -122,10 +99,10 @@ function SignUp() {
           </p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {/* Show registration error if any */}
-            {error && (
-              <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
-                {error}
+            {/* Show UI-only notice after form submit */}
+            {submitted && (
+              <p role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-primary">
+                Frontend preview only — registration will be connected to the backend API.
               </p>
             )}
 
@@ -199,7 +176,7 @@ function SignUp() {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  setError('');
+                  setSubmitted(false);
                 }}
                 placeholder="you@example.com"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
