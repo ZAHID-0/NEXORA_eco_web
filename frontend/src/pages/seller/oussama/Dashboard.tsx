@@ -23,7 +23,7 @@ import SellerLayout from '../../../components/oussama/SellerLayout';
 import StatCard from '../../../components/oussama/StatCard';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
-import type { OrderStatus } from '../../../contexts/oussama/sellerStore';
+import type { OrderStatus } from '../../../types/oussama';
 
 const statusBadgeStyles: Record<OrderStatus, string> = {
   processing: 'bg-amber-100 text-amber-800',

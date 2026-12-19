@@ -6,7 +6,7 @@ import storeLogoPlaceholder from '../../../assets/placeholders/store-logo.svg';
 import SellerLayout from '../../../components/oussama/SellerLayout';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
-import type { SellerStore } from '../../../contexts/oussama/sellerStore';
+import type { StoreSettingsFormProps } from '../../../types/oussama';
 
 const STORE_CATEGORIES = [
   'Tech',
@@ -31,7 +31,7 @@ const BRAND_COLORS = [
   '#475569',
 ];
 
-function StoreSettingsForm({ store }: { store: SellerStore }) {
+function StoreSettingsForm({ store }: StoreSettingsFormProps) {
   const { updateStore, resetDemoData } = useSeller();
 
   const [name, setName] = useState<string>(store.name);

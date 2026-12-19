@@ -1,0 +1,9 @@
+<?php
+
+namespace App\Http\Controllers\Manal;
+
+use App\Http\Controllers\Controller;
+
+class CategoryController extends Controller
+{
+}

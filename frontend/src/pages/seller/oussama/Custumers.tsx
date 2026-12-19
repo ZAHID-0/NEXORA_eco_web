@@ -4,14 +4,12 @@ import SellerLayout from '../../../components/oussama/SellerLayout';
 import StatCard from '../../../components/oussama/StatCard';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
-import type { Customer } from '../../../contexts/oussama/sellerStore';
-
-type TypeFilter = 'all' | 'customer' | 'follower';
+import type { Customer, CustomerTypeFilter } from '../../../types/oussama';
 
 function CustumersContent() {
   const { customers, orders, stats } = useSeller();
 
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [typeFilter, setTypeFilter] = useState<CustomerTypeFilter>('all');
   const [cityFilter, setCityFilter] = useState<string>('All');
   const [search, setSearch] = useState<string>('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -87,7 +85,7 @@ function CustumersContent() {
                     { id: 'all', label: `All (${customers.length})` },
                     { id: 'customer', label: `Customers (${buyersCount})` },
                     { id: 'follower', label: `Followers (${followersCount})` },
-                  ] as { id: TypeFilter; label: string }[]
+                  ] as { id: CustomerTypeFilter; label: string }[]
                 ).map((tab) => (
                   <button
                     key={tab.id}

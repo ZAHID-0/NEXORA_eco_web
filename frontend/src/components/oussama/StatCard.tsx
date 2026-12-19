@@ -1,13 +1,5 @@
-import type { ReactNode } from 'react';
 import { TrendingDown, TrendingUp } from 'lucide-react';
-
-type StatCardProps = {
-  title: string;
-  value: string;
-  change?: number;
-  subtitle?: string;
-  icon: ReactNode;
-};
+import type { StatCardProps } from '../../types/oussama';
 
 function StatCard({ title, value, change, subtitle, icon }: StatCardProps) {
   const isPositive = typeof change === 'number' && change >= 0;

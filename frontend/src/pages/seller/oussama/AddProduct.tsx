@@ -5,7 +5,7 @@ import productPlaceholder from '../../../assets/placeholders/product.svg';
 import SellerLayout from '../../../components/oussama/SellerLayout';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
-import type { ProductStatus, SellerProduct } from '../../../contexts/oussama/sellerStore';
+import type { ProductFormProps, ProductStatus } from '../../../types/oussama';
 
 const CATEGORIES = [
   'Tech',
@@ -38,10 +38,6 @@ const SAMPLE_IMAGES = [
   { name: 'Backpack', url: '/images/products/backpack.webp' },
   { name: 'Lamp', url: '/images/products/lamp.webp' },
 ];
-
-type ProductFormProps = {
-  editingProduct: SellerProduct | null;
-};
 
 function AddProductForm({ editingProduct }: ProductFormProps) {
   const { store, setEditingProduct, addProduct, updateProduct, goToPage } = useSeller();

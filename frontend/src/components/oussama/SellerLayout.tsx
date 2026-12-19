@@ -1,5 +1,3 @@
-import { useEffect } from 'react';
-import type { ReactNode } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -17,16 +15,10 @@ import avatarPlaceholder from '../../assets/placeholders/avatar.svg';
 import storeLogoPlaceholder from '../../assets/placeholders/store-logo.svg';
 import Footer from '../../layouts/Footer';
 import { useSeller } from '../../contexts/oussama/sellerStore';
-import type { SellerPage } from '../../contexts/oussama/sellerStore';
+import type { SellerLayoutProps, SellerNavItem, SellerPage } from '../../types/oussama';
 import './seller.css';
 
-type NavItem = {
-  id: SellerPage;
-  label: string;
-  icon: ReactNode;
-};
-
-const navItems: NavItem[] = [
+const navItems: SellerNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
   { id: 'products', label: 'Products', icon: <Package size={16} /> },
   { id: 'add-product', label: 'Add Product', icon: <PlusCircle size={16} /> },
@@ -35,24 +27,13 @@ const navItems: NavItem[] = [
   { id: 'settings', label: 'Store Settings', icon: <Settings size={16} /> },
 ];
 
-function RouterBridge() {
-  const navigate = useNavigate();
-  const { registerRouterNavigate } = useSeller();
-
-  useEffect(() => {
-    registerRouterNavigate((path: string) => navigate(path));
-    return () => registerRouterNavigate(null);
-  }, [navigate, registerRouterNavigate]);
-
-  return null;
-}
-
 function ViewStoreButton() {
   const navigate = useNavigate();
+  const { store } = useSeller();
   return (
     <button
       type="button"
-      onClick={() => navigate('/store')}
+      onClick={() => navigate(`/store/${store.id}`)}
       className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:border-primary hover:text-primary cursor-pointer"
     >
       <Store size={14} />
@@ -60,11 +41,6 @@ function ViewStoreButton() {
     </button>
   );
 }
-
-type SellerLayoutProps = {
-  currentPage: SellerPage;
-  children: ReactNode;
-};
 
 function SellerLayout({ currentPage, children }: SellerLayoutProps) {
   const inRouter = useInRouterContext();
@@ -85,8 +61,6 @@ function SellerLayout({ currentPage, children }: SellerLayoutProps) {
 
   return (
     <div className="seller-shell">
-      {inRouter && <RouterBridge />}
-
       <header className="bg-white border-b border-gray-200 sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="flex h-16 items-center justify-between gap-4">

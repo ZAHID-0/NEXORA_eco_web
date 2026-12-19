@@ -5,9 +5,7 @@ import productPlaceholder from '../../../assets/placeholders/product.svg';
 import SellerLayout from '../../../components/oussama/SellerLayout';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
-import type { SellerProduct } from '../../../contexts/oussama/sellerStore';
-
-type StatusFilter = 'all' | 'active' | 'draft' | 'low-stock' | 'out-of-stock';
+import type { ProductStatusFilter, SellerProduct } from '../../../types/oussama';
 
 const labelColors: Record<string, string> = {
   Bestseller: 'bg-blue-100 text-blue-700',
@@ -27,7 +25,7 @@ function ProductsContent() {
     toggleProductStatus,
   } = useSeller();
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<ProductStatusFilter>('all');
   const [search, setSearch] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('newest');
@@ -89,7 +87,7 @@ function ProductsContent() {
     setPage(1);
   };
 
-  const tabs: { id: StatusFilter; label: string; count: number }[] = [
+  const tabs: { id: ProductStatusFilter; label: string; count: number }[] = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'active', label: 'Active', count: counts.active },
     { id: 'draft', label: 'Draft', count: counts.draft },

@@ -1,237 +1,147 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import storesData from '../../data/zahid/stores.json';
-import productsData from '../../data/zahid/products.json';
-import ordersData from '../../data/oussama/orders.json';
-import customersData from '../../data/oussama/costumors.json';
-import statsData from '../../data/oussama/stats.json';
+import { useContext, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SELLER_PAGE_PATHS, SellerContext } from './sellerStore';
+import { useDemoData } from '../data/DemoDataContext';
 import type {
-  Customer,
   NewProductInput,
   OrderStatus,
-  SellerOrder,
+  SellerContextValue,
   SellerPage,
   SellerProduct,
-  SellerStats,
+  SellerProviderProps,
   SellerStore,
-} from './sellerStore';
+} from '../../types/oussama';
 
-const STORAGE_KEYS = {
-  store: 'nexora_oussama_store',
-  products: 'nexora_oussama_products',
-  orders: 'nexora_oussama_orders',
-};
-
-const defaultStoreBase =
-  (storesData as SellerStore[]).find((s) => s.id === 's1') ??
-  (storesData as SellerStore[])[0];
-
-const defaultStore: SellerStore = {
-  ...defaultStoreBase,
-  email: 'contact@lumenaudio.test',
-  phone: '+212 600 000 002',
-  freeShippingOver: 300,
-  returnPolicy: '14-day return policy on unopened items.',
-};
-
-const defaultProducts: SellerProduct[] = (productsData as SellerProduct[]).filter(
-  (p) => p.storeId === defaultStore.id
-);
-
-const defaultOrders: SellerOrder[] = (ordersData as SellerOrder[]).filter(
-  (o) => o.storeId === defaultStore.id
-);
-
-const defaultCustomers: Customer[] = (customersData as Customer[]).filter(
-  (c) => c.storeId === defaultStore.id
-);
-
-const defaultStats: SellerStats = statsData as SellerStats;
-
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function getInitialPageFromUrl(): SellerPage {
-  if (typeof window === 'undefined') return 'dashboard';
-  const path = window.location.pathname.toLowerCase();
-  if (path.includes('add-product')) return 'add-product';
-  if (path.includes('products')) return 'products';
-  if (path.includes('statistics')) return 'statistics';
-  if (path.includes('customers')) return 'customers';
-  if (path.includes('settings')) return 'settings';
-  return 'dashboard';
-}
-
-export function SellerProvider({ children }: { children: ReactNode }) {
+export function SellerProvider({ children }: SellerProviderProps) {
   const existingContext = useContext(SellerContext);
-  if (existingContext) {
-    return <>{children}</>;
-  }
+  if (existingContext) return <>{children}</>;
 
-  return <SellerProviderInner>{children}</SellerProviderInner>;
+  return <SellerProviderState>{children}</SellerProviderState>;
 }
 
-function SellerProviderInner({ children }: { children: ReactNode }) {
-  const [store, setStore] = useState<SellerStore>(() =>
-    readStorage<SellerStore>(STORAGE_KEYS.store, defaultStore)
-  );
-  const [storeVersion, setStoreVersion] = useState<number>(0);
-  const [products, setProducts] = useState<SellerProduct[]>(() =>
-    readStorage<SellerProduct[]>(STORAGE_KEYS.products, defaultProducts)
-  );
-  const [orders, setOrders] = useState<SellerOrder[]>(() =>
-    readStorage<SellerOrder[]>(STORAGE_KEYS.orders, defaultOrders)
-  );
-  const [customers] = useState<Customer[]>(defaultCustomers);
-  const [stats] = useState<SellerStats>(defaultStats);
-  const [activePage, setActivePage] = useState<SellerPage>(getInitialPageFromUrl);
+function SellerProviderState({ children }: SellerProviderProps) {
+  const navigate = useNavigate();
+  const { stores, products, orders, customers, stats } = useDemoData();
+  const storeData = stores.find((store) => store.id === 's1');
+  if (!storeData) {
+    throw new Error('Sample seller store "s1" was not found.');
+  }
+
+  const defaultStore: SellerStore = {
+    ...storeData,
+    email: 'contact@lumenaudio.test',
+    phone: '+212 600 000 002',
+    freeShippingOver: 300,
+    returnPolicy: '14-day return policy on unopened items.',
+  };
+  const defaultProducts = products.filter((product) => product.storeId === defaultStore.id);
+  const defaultOrders = orders.filter((order) => order.storeId === defaultStore.id);
+  const defaultCustomers = customers.filter((customer) => customer.storeId === defaultStore.id);
+  const [store, setStore] = useState(defaultStore);
+  const [storeVersion, setStoreVersion] = useState(0);
+  const [sellerProducts, setSellerProducts] = useState(defaultProducts);
+  const [sellerOrders, setSellerOrders] = useState(defaultOrders);
+  const [activePage, setActivePage] = useState<SellerPage>('dashboard');
   const [editingProduct, setEditingProduct] = useState<SellerProduct | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const routerNavigateRef = useRef<((path: string) => void) | null>(null);
-
-  const registerRouterNavigate = (fn: ((path: string) => void) | null) => {
-    routerNavigateRef.current = fn;
-  };
-
-  const goToPage = (page: SellerPage) => {
-    setActivePage(page);
-    if (routerNavigateRef.current) {
-      routerNavigateRef.current(SELLER_PAGE_PATHS[page]);
-    }
-  };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.store, JSON.stringify(store));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [store]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(products));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [products]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [orders]);
 
   useEffect(() => {
     if (!toastMessage) return;
-    const timer = setTimeout(() => setToastMessage(null), 3000);
-    return () => clearTimeout(timer);
+    const timer = window.setTimeout(() => setToastMessage(null), 3000);
+    return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const showToast = (message: string) => {
+  function showToast(message: string) {
     setToastMessage(message);
-  };
+  }
 
-  const addProduct = (input: NewProductInput) => {
+  function goToPage(page: SellerPage) {
+    setActivePage(page);
+    navigate(SELLER_PAGE_PATHS[page]);
+  }
+
+  function addProduct(input: NewProductInput) {
     const newProduct: SellerProduct = {
       ...input,
-      id: `p-${Date.now()}`,
+      id: `preview-${Date.now()}`,
       storeId: store.id,
       createdAt: new Date().toISOString().slice(0, 10),
     };
-    setProducts((prev) => [newProduct, ...prev]);
-    showToast(`"${newProduct.name}" added to your store.`);
-  };
+    setSellerProducts((current) => [newProduct, ...current]);
+    showToast(`"${newProduct.name}" added to the preview.`);
+    // TODO: Call the product service when the backend is connected.
+  }
 
-  const updateProduct = (id: string, input: Partial<SellerProduct>) => {
-    setProducts((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...input } : item))
-    );
-    showToast('Product updated.');
-  };
+  function updateProduct(id: string, input: Partial<SellerProduct>) {
+    setSellerProducts((current) => current.map((product) =>
+      product.id === id ? { ...product, ...input } : product,
+    ));
+    showToast('Product updated in the preview.');
+    // TODO: Call the product service when the backend is connected.
+  }
 
-  const deleteProduct = (id: string) => {
-    setProducts((prev) => prev.filter((item) => item.id !== id));
-    showToast('Product removed.');
-  };
+  function deleteProduct(id: string) {
+    setSellerProducts((current) => current.filter((product) => product.id !== id));
+    showToast('Product removed from the preview.');
+    // TODO: Call the product service when the backend is connected.
+  }
 
-  const toggleProductStatus = (id: string) => {
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status: item.status === 'active' ? 'draft' : 'active' }
-          : item
-      )
-    );
-    showToast('Product visibility updated.');
-  };
+  function toggleProductStatus(id: string) {
+    setSellerProducts((current) => current.map((product) =>
+      product.id === id
+        ? { ...product, status: product.status === 'active' ? 'draft' : 'active' }
+        : product,
+    ));
+    showToast('Product visibility changed in the preview.');
+    // TODO: Call the product service when the backend is connected.
+  }
 
-  const updateOrderStatus = (orderId: string, status: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((order) => (order.id === orderId ? { ...order, status } : order))
-    );
-    showToast(`Order ${orderId} marked as ${status.replace('_', ' ')}.`);
-  };
+  function updateOrderStatus(orderId: string, status: OrderStatus) {
+    setSellerOrders((current) => current.map((order) =>
+      order.id === orderId ? { ...order, status } : order,
+    ));
+    showToast(`Order status changed to ${status.replace('_', ' ')} in the preview.`);
+    // TODO: Call the order service when the backend is connected.
+  }
 
-  const updateStore = (updated: Partial<SellerStore>) => {
-    setStore((prev) => ({ ...prev, ...updated }));
-    setStoreVersion((v) => v + 1);
-    showToast('Store settings saved.');
-  };
+  function updateStore(updated: Partial<SellerStore>) {
+    setStore((current) => ({ ...current, ...updated }));
+    setStoreVersion((version) => version + 1);
+    showToast('Store settings updated in the preview.');
+    // TODO: Call the store service when the backend is connected.
+  }
 
-  const resetDemoData = () => {
+  function resetDemoData() {
     setStore(defaultStore);
-    setStoreVersion((v) => v + 1);
-    setProducts(defaultProducts);
-    setOrders(defaultOrders);
+    setStoreVersion((version) => version + 1);
+    setSellerProducts(defaultProducts);
+    setSellerOrders(defaultOrders);
     setEditingProduct(null);
-    try {
-      localStorage.removeItem(STORAGE_KEYS.store);
-      localStorage.removeItem(STORAGE_KEYS.products);
-      localStorage.removeItem(STORAGE_KEYS.orders);
-    } catch {
-      // Ignore storage errors
-    }
-    showToast('Demo store data restored.');
+    showToast('Sample seller data restored for this session.');
+  }
+
+  const value: SellerContextValue = {
+    store,
+    storeVersion,
+    products: sellerProducts,
+    orders: sellerOrders,
+    customers: defaultCustomers,
+    stats,
+    activePage,
+    setActivePage,
+    goToPage,
+    editingProduct,
+    setEditingProduct,
+    toastMessage,
+    showToast,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    toggleProductStatus,
+    updateOrderStatus,
+    updateStore,
+    resetDemoData,
   };
 
-  return (
-    <SellerContext.Provider
-      value={{
-        store,
-        storeVersion,
-        products,
-        orders,
-        customers,
-        stats,
-        activePage,
-        setActivePage,
-        goToPage,
-        registerRouterNavigate,
-        editingProduct,
-        setEditingProduct,
-        toastMessage,
-        showToast,
-        addProduct,
-        updateProduct,
-        deleteProduct,
-        toggleProductStatus,
-        updateOrderStatus,
-        updateStore,
-        resetDemoData,
-      }}
-    >
-      {children}
-    </SellerContext.Provider>
-  );
+  return <SellerContext.Provider value={value}>{children}</SellerContext.Provider>;
 }
