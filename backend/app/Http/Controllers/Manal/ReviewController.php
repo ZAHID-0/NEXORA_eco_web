@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Zahid;
+namespace App\Http\Controllers\Manal;
 
 use App\Http\Controllers\Controller;
 
