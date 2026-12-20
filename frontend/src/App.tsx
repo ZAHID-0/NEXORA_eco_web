@@ -15,6 +15,7 @@ import Login from './pages/auth/manal/Login'
 import SignUp from './pages/auth/manal/SignUp'
 import { MarketplaceProvider } from './contexts/zahid/MarketplaceProvider'
 import { SellerProvider } from './contexts/oussama/SellerContext'
+import { AuthProvider } from './contexts/manal/AuthProvider'
 import Dashboard from './pages/seller/oussama/Dashboard'
 import Products from './pages/seller/oussama/Products'
 import AddProduct from './pages/seller/oussama/AddProduct'
@@ -30,6 +31,17 @@ function App() {
     <ThemeProvider>
       <DemoDataProvider>
         <BrowserRouter>
+          <AuthProvider>
+            <MarketplaceProvider>
+              <SellerProvider>
+                <div className="min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500">
+                  {PageToTest ? (
+                    <PageToTest />
+                  ) : <RoutedPages />}
+                </div>
+              </SellerProvider>
+            </MarketplaceProvider>
+          </AuthProvider>
           <MarketplaceProvider>
             <SellerProvider>
               <div className="min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500">

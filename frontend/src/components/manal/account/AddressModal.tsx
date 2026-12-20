@@ -1,71 +1,91 @@
-import React, { useState } from 'react';
+// Import useEffect, useState, and FormEvent from React
+import { useEffect, useState, type FormEvent } from 'react';
+// Import close (X) icon
 import { X } from 'lucide-react';
-import type { AddressModalProps } from '../../../types/manal';
+// Import Address type for UI display
+import type { Address } from '../../../types/manal';
 
-export const AddressModal: React.FC<AddressModalProps> = ({
-  isOpen,
-  addressToEdit,
-  onClose,
-  onSave,
-}) => {
-  const [label, setLabel] = useState(addressToEdit?.label || 'Home');
-  const [street, setStreet] = useState(addressToEdit?.street || '');
-  const [city, setCity] = useState(addressToEdit?.city || '');
-  const [postalCode, setPostalCode] = useState(addressToEdit?.postalCode || '');
-  const [country, setCountry] = useState(addressToEdit?.country || 'United States');
-  const [isDefault, setIsDefault] = useState(addressToEdit?.isDefault || false);
-  const [isSaving, setIsSaving] = useState(false);
+// Props accepted by AddressModal
+interface AddressModalProps {
+  addressToEdit?: Address | null; // Existing address when previewing edit mode, or null when adding
+  onClose: () => void; // Function to close the modal
+  onSubmitPreview?: () => void; // Optional callback after closing the UI-only form
+}
 
-  if (!isOpen) return null;
+// Preset label buttons shown at the top of the form
+const addressLabels = ['Home', 'Work', 'Studio', 'Other'];
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    await onSave(
-      {
-        label,
-        street,
-        city,
-        postalCode,
-        country,
-        isDefault,
-      },
-      addressToEdit?.id
-    );
-    setIsSaving(false);
+// Popup modal UI for adding or editing a shipping address (backend handles saving)
+function AddressModal({ addressToEdit, onClose, onSubmitPreview }: AddressModalProps) {
+  // Input states initialized from addressToEdit (or empty defaults for a new address)
+  const [label, setLabel] = useState(addressToEdit?.label ?? 'Home');
+  const [street, setStreet] = useState(addressToEdit?.street ?? '');
+  const [city, setCity] = useState(addressToEdit?.city ?? '');
+  const [postalCode, setPostalCode] = useState(addressToEdit?.postalCode ?? '');
+  const [country, setCountry] = useState(addressToEdit?.country ?? 'Morocco');
+  const [isDefault, setIsDefault] = useState(addressToEdit?.isDefault ?? false);
+
+  // Close the modal when pressing Escape
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  // Close the modal after submitting the UI form (no frontend CRUD)
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    onSubmitPreview?.();
     onClose();
-  };
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100">
-        <div className="flex items-center justify-between pb-4 border-b border-gray-100">
-          <h3 className="text-lg font-bold text-gray-900">
-            {addressToEdit ? 'Edit address' : 'Add new address'}
+    // Dark backdrop overlay centered over the screen
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="address-modal-title"
+        className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-6 shadow-2xl sm:p-8"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {/* Modal header */}
+        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+          <h3 id="address-modal-title" className="text-lg font-bold text-gray-900">
+            {addressToEdit ? 'Edit address' : 'Add address'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
+            aria-label="Close modal"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+        {/* Address form */}
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          {/* Address label selector buttons */}
           <div>
-            <label className="text-gray-700 font-semibold block mb-1">
-              Address label (e.g. Home, Studio, Work)
-            </label>
-            <div className="flex gap-2">
-              {['Home', 'Studio', 'Work', 'Other'].map((item) => (
+            <p className="mb-1.5 font-semibold text-gray-700">Label</p>
+            <div className="flex flex-wrap gap-2">
+              {addressLabels.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setLabel(item)}
-                  className={`px-3 py-1.5 rounded-lg border font-medium transition cursor-pointer ${
+                  className={`cursor-pointer rounded-lg border px-3 py-1.5 font-medium ${
                     label === item
-                      ? 'border-primary bg-blue-50 text-primary font-bold'
+                      ? 'border-primary bg-blue-50 font-bold text-primary'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'
                   }`}
                 >
@@ -75,96 +95,89 @@ export const AddressModal: React.FC<AddressModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="text-gray-700 font-semibold block mb-1">
-              Street address
-            </label>
+          {/* Street address input */}
+          <label className="block space-y-1 font-semibold text-gray-700">
+            <span>Street address</span>
             <input
               type="text"
               required
-              placeholder="18 Wythe Avenue, Apt 4B"
+              placeholder="Street and apartment"
               value={street}
-              onChange={(e) => setStreet(e.target.value)}
-              className="w-full bg-white text-xs text-gray-900 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-primary outline-none"
+              onChange={(event) => setStreet(event.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-normal text-gray-900 outline-none focus:border-primary"
             />
-          </div>
+          </label>
 
+          {/* City and Postal Code inputs side-by-side */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-gray-700 font-semibold block mb-1">
-                City, State
-              </label>
+            <label className="block space-y-1 font-semibold text-gray-700">
+              <span>City</span>
               <input
                 type="text"
                 required
-                placeholder="Brooklyn, NY"
+                placeholder="City"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full bg-white text-xs text-gray-900 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-primary outline-none"
+                onChange={(event) => setCity(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-normal text-gray-900 outline-none focus:border-primary"
               />
-            </div>
-            <div>
-              <label className="text-gray-700 font-semibold block mb-1">
-                Postal code
-              </label>
+            </label>
+            <label className="block space-y-1 font-semibold text-gray-700">
+              <span>Postal code</span>
               <input
                 type="text"
                 required
-                placeholder="11249"
+                placeholder="Postal code"
                 value={postalCode}
-                onChange={(e) => setPostalCode(e.target.value)}
-                className="w-full bg-white text-xs text-gray-900 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-primary outline-none"
+                onChange={(event) => setPostalCode(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-normal text-gray-900 outline-none focus:border-primary"
               />
-            </div>
+            </label>
           </div>
 
-          <div>
-            <label className="text-gray-700 font-semibold block mb-1">
-              Country
-            </label>
+          {/* Country input */}
+          <label className="block space-y-1 font-semibold text-gray-700">
+            <span>Country</span>
             <input
               type="text"
               required
-              placeholder="United States"
+              placeholder="Country"
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className="w-full bg-white text-xs text-gray-900 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-primary outline-none"
+              onChange={(event) => setCountry(event.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-normal text-gray-900 outline-none focus:border-primary"
             />
-          </div>
+          </label>
 
-          <div className="flex items-center gap-2 pt-2">
+          {/* Default address checkbox */}
+          <label className="flex cursor-pointer items-center gap-2 pt-1 font-medium text-gray-700">
             <input
               type="checkbox"
-              id="isDefaultAddr"
               checked={isDefault}
-              onChange={(e) => setIsDefault(e.target.checked)}
-              className="rounded border-gray-300 text-primary focus:ring-primary"
+              onChange={(event) => setIsDefault(event.target.checked)}
+              className="rounded border-gray-300 accent-primary"
             />
-            <label htmlFor="isDefaultAddr" className="text-gray-700 font-medium cursor-pointer">
-              Set as default address
-            </label>
-          </div>
+            Set as default address
+          </label>
 
-          <div className="flex gap-3 pt-3">
+          {/* Cancel and Save buttons */}
+          <div className="flex gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+              className="flex-1 cursor-pointer rounded-xl border border-gray-200 px-4 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSaving}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
+              className="flex-1 cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
             >
-              {isSaving ? 'Saving...' : 'Save address'}
+              Save address
             </button>
           </div>
         </form>
       </div>
     </div>
   );
-};
+}
 
 export default AddressModal;

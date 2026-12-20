@@ -1,0 +1,15 @@
+warning: in the working copy of 'frontend/src/App.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/data/zahid/products.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/layouts/ClientHeader.tsx', LF will be replaced by CRLF the next time Git touches it
+ frontend/src/App.tsx                          |   7 [32m+[m[31m-[m
+ frontend/src/components/zahid/ProductCard.tsx |  61 [31m----------[m
+ frontend/src/components/zahid/StoreCard.tsx   |  47 [31m--------[m
+ frontend/src/components/zahid/StoreLayout.tsx |  49 [31m--------[m
+ frontend/src/data/zahid/products.json         |  50 [32m++++[m[31m-----[m
+ frontend/src/layouts/ClientHeader.tsx         |  34 [32m+++[m[31m---[m
+ frontend/src/pages/client/zahid/Home.tsx      |  96 [31m----------------[m
+ frontend/src/pages/client/zahid/Product.tsx   | 130 [31m---------------------[m
+ frontend/src/pages/client/zahid/Shop.tsx      | 155 [31m--------------------------[m
+ frontend/src/pages/client/zahid/Store.tsx     |  83 [31m--------------[m
+ frontend/src/pages/client/zahid/Stores.tsx    |  74 [31m------------[m
+ 11 files changed, 41 insertions(+), 745 deletions(-)

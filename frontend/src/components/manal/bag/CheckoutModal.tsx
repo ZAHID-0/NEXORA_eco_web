@@ -1,69 +1,166 @@
-import React, { useState } from 'react';
-import { X, CreditCard, Banknote, ShieldCheck } from 'lucide-react';
-import type { CheckoutModalProps } from '../../../types/manal';
+// Import useCallback, useEffect, useState, and FormEvent from React
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+// Import icons for payment options, confirmation, security, and close button
+import { Banknote, CheckCircle2, CreditCard, ShieldCheck, X } from 'lucide-react';
+// Import CartItem and User types
+import type { CartItem, User } from '../../../types/manal';
 
-export const CheckoutModal: React.FC<CheckoutModalProps> = ({
+// Props accepted by CheckoutModal
+interface CheckoutModalProps {
+  isOpen: boolean; // True when the modal should be shown
+  onClose: () => void; // Function to close the modal
+  items: CartItem[]; // Items currently in the bag
+  user: User | null; // Demo user (used to display saved addresses)
+  itemsSubtotal: number; // Sum of item prices before shipping
+  shippingFee: number; // Shipping cost
+  estimatedTotal: number; // Subtotal + shippingFee
+}
+
+// Popup modal UI for picking a delivery address and payment method (order creation belongs in backend)
+function CheckoutModal({
   isOpen,
   onClose,
   items,
-  user = null,
+  user,
   itemsSubtotal,
   shippingFee,
   estimatedTotal,
-}) => {
-  const savedAddresses = user?.addresses || [];
-  const defaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+}: CheckoutModalProps) {
+  // Read the user's saved addresses and find the default one
+  const savedAddresses = user?.addresses ?? [];
+  const defaultAddress = savedAddresses.find((addr) => addr.isDefault) ?? savedAddresses[0];
 
-  const [selectedAddressId, setSelectedAddressId] = useState<string>(
-    defaultAddress?.id || 'new'
-  );
+  // Selected address ID (or 'new' to enter a custom address)
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddress?.id ?? 'new');
+  // Selected payment method ('card' or 'cod' for cash on delivery)
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'cod'>('card');
-  const [newStreet, setNewStreet] = useState('');
-  const [newCity, setNewCity] = useState('');
-  const [newPostal, setNewPostal] = useState('');
-  const [previewMessage, setPreviewMessage] = useState('');
+  // Inputs for entering a new shipping address
+  const [street, setStreet] = useState('');
+  const [city, setCity] = useState('');
+  const [postalCode, setPostalCode] = useState('');
+  // Switches the modal to the "Order placed" confirmation view after submit
+  const [placed, setPlaced] = useState(false);
 
+  // Reset confirmation view when closing the modal
+  const handleClose = useCallback(() => {
+    setPlaced(false);
+    onClose();
+  }, [onClose]);
+
+  // Allow closing the modal with the Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        handleClose();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, handleClose]);
+
+  // Do not render anything while closed
   if (!isOpen) return null;
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPreviewMessage('Checkout is a visual preview. No order was placed.');
-    // TODO: Call the checkout service when the backend is connected.
-  };
+  // Switch to the UI-only confirmation view (no backend order creation)
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setPlaced(true);
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+      onClick={handleClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="checkout-modal-title"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-gray-100 bg-white p-6 shadow-2xl sm:p-8"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {/* Modal header */}
+        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
           <div>
-            <h3 className="text-xl font-bold text-gray-900">Checkout</h3>
-            <p className="text-xs text-gray-500">
-              Preview delivery and payment choices
-            </p>
+            <h3 id="checkout-modal-title" className="text-xl font-bold text-gray-900">Checkout</h3>
+            <p className="text-xs text-gray-500">Confirm your delivery address and payment method</p>
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
+            onClick={handleClose}
+            aria-label="Close checkout"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handlePlaceOrder} className="space-y-6 mt-5">
-          {/* Shipping Address Selection */}
-          <div>
-            <label className="text-xs font-bold text-gray-900 uppercase tracking-wider block mb-2.5">
-              Shipping Address
-            </label>
+        {/* Show confirmation screen preview after submit, otherwise show checkout form */}
+        {placed ? (
+          <div className="py-8 text-center">
+            <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
+            <h4 className="mt-3 text-lg font-bold text-gray-900">Checkout preview complete</h4>
+            <p className="mt-1 text-xs text-gray-500">
+              Order placement will be handled by the backend API.
+            </p>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="mt-5 cursor-pointer rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Close
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+            {/* Shipping address selection */}
+            <div>
+              <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-900">
+                Shipping address
+              </p>
 
-            {savedAddresses.length > 0 ? (
-              <div className="space-y-2">
-                {savedAddresses.map((addr) => (
+              {/* Radio list of saved addresses when available */}
+              {savedAddresses.length > 0 && (
+                <div className="space-y-2">
+                  {savedAddresses.map((addr) => (
+                    <label
+                      key={addr.id}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3.5 transition ${
+                        selectedAddressId === addr.id
+                          ? 'border-primary bg-blue-50/30'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="address"
+                        checked={selectedAddressId === addr.id}
+                        onChange={() => setSelectedAddressId(addr.id)}
+                        className="mt-1 accent-primary"
+                      />
+                      <div className="text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-gray-900">{addr.label}</span>
+                          {addr.isDefault && (
+                            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-gray-600">
+                          {addr.street}, {addr.city} {addr.postalCode}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+
+                  {/* Option to type a different address */}
                   <label
-                    key={addr.id}
-                    className={`flex items-start gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition ${
-                      selectedAddressId === addr.id
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 transition ${
+                      selectedAddressId === 'new'
                         ? 'border-primary bg-blue-50/30'
                         : 'border-gray-200 hover:border-gray-300'
                     }`}
@@ -71,176 +168,137 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <input
                       type="radio"
                       name="address"
-                      checked={selectedAddressId === addr.id}
-                      onChange={() => setSelectedAddressId(addr.id)}
-                      className="mt-1 text-primary focus:ring-primary"
+                      checked={selectedAddressId === 'new'}
+                      onChange={() => setSelectedAddressId('new')}
+                      className="accent-primary"
                     />
-                    <div className="text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-gray-900">{addr.label}</span>
-                        {addr.isDefault && (
-                          <span className="text-[10px] bg-blue-100 text-primary font-bold px-1.5 py-0.5 rounded">
-                            Default
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-gray-600 mt-0.5">
-                        {addr.street}, {addr.city} {addr.postalCode}
-                      </p>
-                    </div>
+                    <span className="text-xs font-semibold text-gray-800">
+                      Ship to a different address
+                    </span>
                   </label>
-                ))}
+                </div>
+              )}
 
-                <label
-                  className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition ${
-                    selectedAddressId === 'new'
-                      ? 'border-primary bg-blue-50/30'
-                      : 'border-gray-200 hover:border-gray-300'
+              {/* New address inputs shown when 'new' is selected or user has no saved addresses */}
+              {(selectedAddressId === 'new' || savedAddresses.length === 0) && (
+                <div className="mt-3 space-y-3 rounded-2xl border border-gray-200/80 bg-gray-50 p-4 text-xs">
+                  <label className="block space-y-1 font-medium text-gray-700">
+                    <span>Street address</span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Street and apartment"
+                      value={street}
+                      onChange={(event) => setStreet(event.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 outline-none focus:border-primary"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block space-y-1 font-medium text-gray-700">
+                      <span>City</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="City"
+                        value={city}
+                        onChange={(event) => setCity(event.target.value)}
+                        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 outline-none focus:border-primary"
+                      />
+                    </label>
+                    <label className="block space-y-1 font-medium text-gray-700">
+                      <span>Postal code</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Postal code"
+                        value={postalCode}
+                        onChange={(event) => setPostalCode(event.target.value)}
+                        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 outline-none focus:border-primary"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Payment method buttons */}
+            <div>
+              <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-900">
+                Payment method
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('card')}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 p-3.5 text-xs font-bold transition ${
+                    paymentMethod === 'card'
+                      ? 'border-primary bg-blue-50/30 text-primary'
+                      : 'border-gray-200 text-gray-700 hover:border-gray-300'
                   }`}
                 >
-                  <input
-                    type="radio"
-                    name="address"
-                    checked={selectedAddressId === 'new'}
-                    onChange={() => setSelectedAddressId('new')}
-                    className="text-primary focus:ring-primary"
-                  />
-                  <span className="text-xs font-semibold text-gray-800">
-                    Ship to a different address
-                  </span>
-                </label>
+                  <CreditCard size={16} />
+                  <span>Card</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('cod')}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 p-3.5 text-xs font-bold transition ${
+                    paymentMethod === 'cod'
+                      ? 'border-primary bg-blue-50/30 text-primary'
+                      : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <Banknote size={16} />
+                  <span>Cash on Delivery</span>
+                </button>
               </div>
-            ) : null}
+            </div>
 
-            {(selectedAddressId === 'new' || savedAddresses.length === 0) && (
-              <div className="space-y-3 mt-3 p-4 bg-gray-50 rounded-2xl border border-gray-200/80 text-xs">
-                <div>
-                  <label className="text-gray-700 font-medium block mb-1">
-                    Street Address
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="18 Wythe Avenue, Apt 4B"
-                    value={newStreet}
-                    onChange={(e) => setNewStreet(e.target.value)}
-                    className="w-full bg-white px-3 py-2 rounded-lg border border-gray-200 focus:border-primary outline-none"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-gray-700 font-medium block mb-1">
-                      City
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Brooklyn, NY"
-                      value={newCity}
-                      onChange={(e) => setNewCity(e.target.value)}
-                      className="w-full bg-white px-3 py-2 rounded-lg border border-gray-200 focus:border-primary outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-gray-700 font-medium block mb-1">
-                      Postal Code
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="11249"
-                      value={newPostal}
-                      onChange={(e) => setNewPostal(e.target.value)}
-                      className="w-full bg-white px-3 py-2 rounded-lg border border-gray-200 focus:border-primary outline-none"
-                    />
-                  </div>
-                </div>
+            {/* Order price summary */}
+            <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-4 text-xs">
+              <div className="flex justify-between text-gray-600">
+                <span>Items ({items.reduce((sum, item) => sum + item.quantity, 0)})</span>
+                <span>${itemsSubtotal.toFixed(2)}</span>
               </div>
-            )}
-          </div>
+              <div className="flex justify-between text-gray-600">
+                <span>Delivery</span>
+                <span className="font-medium text-emerald-600">
+                  {shippingFee === 0 ? 'Free' : `$${shippingFee.toFixed(2)}`}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-gray-200 pt-2 text-sm font-bold text-gray-900">
+                <span>Total</span>
+                <span>${estimatedTotal.toFixed(2)}</span>
+              </div>
+            </div>
 
-          {/* Payment Method */}
-          <div>
-            <label className="text-xs font-bold text-gray-900 uppercase tracking-wider block mb-2.5">
-              Payment Method
-            </label>
-            <div className="grid grid-cols-2 gap-3">
+            {/* Info note */}
+            <div className="flex items-center gap-2 text-[11px] text-gray-500">
+              <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
+              <span>UI preview only — orders will be submitted to the backend.</span>
+            </div>
+
+            {/* Cancel and Place Order buttons */}
+            <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => setPaymentMethod('card')}
-                className={`p-3.5 rounded-xl border-2 flex items-center gap-2.5 text-xs font-bold transition cursor-pointer ${
-                  paymentMethod === 'card'
-                    ? 'border-primary bg-blue-50/40 text-primary'
-                    : 'border-gray-200 text-gray-700 hover:border-gray-300'
-                }`}
+                onClick={handleClose}
+                className="flex-1 cursor-pointer rounded-xl border border-gray-200 px-4 py-3 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
               >
-                <CreditCard size={16} />
-                <span>Card (Demo)</span>
+                Cancel
               </button>
               <button
-                type="button"
-                onClick={() => setPaymentMethod('cod')}
-                className={`p-3.5 rounded-xl border-2 flex items-center gap-2.5 text-xs font-bold transition cursor-pointer ${
-                  paymentMethod === 'cod'
-                    ? 'border-primary bg-blue-50/40 text-primary'
-                    : 'border-gray-200 text-gray-700 hover:border-gray-300'
-                }`}
+                type="submit"
+                className="flex-1 cursor-pointer rounded-xl bg-primary px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
               >
-                <Banknote size={16} />
-                <span>Cash on Delivery</span>
+                Place order
               </button>
             </div>
-          </div>
-
-          {/* Order Summary Recap */}
-          <div className="bg-gray-50 rounded-2xl p-4 text-xs space-y-2 border border-gray-100">
-            <div className="flex justify-between text-gray-600">
-              <span>Items ({items.reduce((s, i) => s + i.quantity, 0)})</span>
-              <span>${itemsSubtotal.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between text-gray-600">
-              <span>Delivery</span>
-              <span className="text-emerald-600 font-medium">
-                {shippingFee === 0 ? 'Free' : `$${shippingFee.toFixed(2)}`}
-              </span>
-            </div>
-            <div className="border-t border-gray-200 pt-2 flex justify-between font-bold text-gray-900 text-sm">
-              <span>Total to pay</span>
-              <span>${estimatedTotal.toFixed(2)}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-gray-500 text-[11px]">
-            <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
-            <span>Payment and order placement will be available when the backend is connected.</span>
-          </div>
-
-          {previewMessage && (
-            <p role="status" className="text-center text-xs text-gray-600">
-              {previewMessage}
-            </p>
-          )}
-
-          {/* Submit */}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-3 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-3 px-4 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition active:scale-[0.99] cursor-pointer"
-            >
-              Review checkout
-            </button>
-          </div>
-        </form>
+          </form>
+        )}
       </div>
     </div>
   );
-};
+}
 
 export default CheckoutModal;
