@@ -18,11 +18,8 @@ use App\Http\Controllers\Zahid\ConversationController;
 use App\Http\Controllers\Zahid\MessageController;
 use App\Http\Controllers\Zahid\OrderController;
 
-
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
-
-
 Route::get('/stores', [StoreController::class, 'index']);
 Route::get('/stores/{store}', [StoreController::class, 'show']);
 Route::get('/categories', [CategoryController::class, 'index']);
@@ -37,12 +34,10 @@ Route::post('/image-search', [ImageSearchController::class, 'search']);
 
 // middleware because the user should be verified to have accesss
 Route::middleware('auth:sanctum')->group(function () {
-    // Authentication 
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
 
-    
     Route::post('/stores', [StoreController::class, 'store']);
     Route::put('/stores/{store}', [StoreController::class, 'update']);
     Route::delete('/stores/{store}', [StoreController::class, 'destroy']);
@@ -78,10 +73,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus']);
 
     
-    Route::get('/conversations', [ConversationController::class, 'index']);
-    Route::post('/conversations', [ConversationController::class, 'store']);
-    Route::get('/conversations/{conversation}', [ConversationController::class, 'show']);
-    Route::delete('/conversations/{conversation}', [ConversationController::class, 'destroy']);
-    Route::get('/conversations/{conversation}/messages', [MessageController::class, 'index']);
-    Route::post('/conversations/{conversation}/messages', [MessageController::class, 'store']);
+    Route::post('/conversation/open', [ConversationController::class, 'open']);
+    Route::get('/conversation/messages', [MessageController::class, 'index']);
+    Route::post('/conversation/messages', [MessageController::class, 'store']);
+    Route::delete('/conversation/finish', [MessageController::class, 'finish']);
 });
