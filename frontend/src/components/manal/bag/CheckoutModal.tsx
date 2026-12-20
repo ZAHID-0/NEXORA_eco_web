@@ -1,5 +1,5 @@
-// Import useState and FormEvent from React
-import { useState, type FormEvent } from 'react';
+// Import useCallback, useEffect, useState, and FormEvent from React
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 // Import icons for payment options, confirmation, security, and close button
 import { Banknote, CheckCircle2, CreditCard, ShieldCheck, X } from 'lucide-react';
 // Import CartItem and User types
@@ -41,6 +41,26 @@ function CheckoutModal({
   // Switches the modal to the "Order placed" confirmation view after submit
   const [placed, setPlaced] = useState(false);
 
+  // Reset confirmation view when closing the modal
+  const handleClose = useCallback(() => {
+    setPlaced(false);
+    onClose();
+  }, [onClose]);
+
+  // Allow closing the modal with the Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        handleClose();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, handleClose]);
+
   // Do not render anything while closed
   if (!isOpen) return null;
 
@@ -50,19 +70,22 @@ function CheckoutModal({
     setPlaced(true);
   }
 
-  // Reset confirmation view when closing the modal
-  function handleClose() {
-    setPlaced(false);
-    onClose();
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-gray-100 bg-white p-6 shadow-2xl sm:p-8">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+      onClick={handleClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="checkout-modal-title"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-gray-100 bg-white p-6 shadow-2xl sm:p-8"
+        onClick={(event) => event.stopPropagation()}
+      >
         {/* Modal header */}
         <div className="flex items-center justify-between border-b border-gray-100 pb-4">
           <div>
-            <h3 className="text-xl font-bold text-gray-900">Checkout</h3>
+            <h3 id="checkout-modal-title" className="text-xl font-bold text-gray-900">Checkout</h3>
             <p className="text-xs text-gray-500">Confirm your delivery address and payment method</p>
           </div>
           <button
@@ -209,7 +232,7 @@ function CheckoutModal({
                   onClick={() => setPaymentMethod('card')}
                   className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 p-3.5 text-xs font-bold transition ${
                     paymentMethod === 'card'
-                      ? 'border-primary bg-blue-50/40 text-primary'
+                      ? 'border-primary bg-blue-50/30 text-primary'
                       : 'border-gray-200 text-gray-700 hover:border-gray-300'
                   }`}
                 >
@@ -221,7 +244,7 @@ function CheckoutModal({
                   onClick={() => setPaymentMethod('cod')}
                   className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 p-3.5 text-xs font-bold transition ${
                     paymentMethod === 'cod'
-                      ? 'border-primary bg-blue-50/40 text-primary'
+                      ? 'border-primary bg-blue-50/30 text-primary'
                       : 'border-gray-200 text-gray-700 hover:border-gray-300'
                   }`}
                 >

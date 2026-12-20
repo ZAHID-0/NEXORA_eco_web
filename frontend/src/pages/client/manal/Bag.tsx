@@ -108,7 +108,10 @@ function Bag() {
 
         {/* Page title with total item count */}
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-gray-900">
-          Shopping bag <span className="text-base font-medium text-gray-500">({itemCount} items)</span>
+          Shopping bag{' '}
+          <span className="text-base font-medium text-gray-500">
+            ({itemCount} {itemCount === 1 ? 'item' : 'items'})
+          </span>
         </h1>
 
         {/* Main grid: bag items on the left, order summary on the right */}
@@ -171,6 +174,7 @@ function Bag() {
                           <div className="flex items-center overflow-hidden rounded-lg border border-gray-200">
                             <button
                               type="button"
+                              aria-label={`Decrease quantity of ${item.name}`}
                               disabled={item.quantity <= 1}
                               onClick={() => updateCartQuantity(item.productId, item.quantity - 1, item.variant)}
                               className="grid h-7 w-7 cursor-pointer place-items-center text-gray-600 hover:bg-gray-50 disabled:opacity-40"
@@ -180,6 +184,7 @@ function Bag() {
                             <span className="w-7 text-center text-[11px]">{item.quantity}</span>
                             <button
                               type="button"
+                              aria-label={`Increase quantity of ${item.name}`}
                               onClick={() => updateCartQuantity(item.productId, item.quantity + 1, item.variant)}
                               className="grid h-7 w-7 cursor-pointer place-items-center text-gray-600 hover:bg-gray-50"
                             >
@@ -219,8 +224,21 @@ function Bag() {
                   {savedProducts.map(({ product, variant }) => (
                     <div key={`${product!.id}-${variant ?? ''}`} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <img src={product!.image} alt={product!.name} className="h-12 w-12 rounded-lg object-cover" />
-                        <p className="truncate text-xs font-semibold text-gray-900">{product!.name}</p>
+                        <Link to={`/product/${product!.id}`} className="shrink-0">
+                          <img src={product!.image} alt={product!.name} className="h-12 w-12 rounded-lg object-cover" />
+                        </Link>
+                        <div className="min-w-0">
+                          <Link
+                            to={`/product/${product!.id}`}
+                            className="block truncate text-xs font-semibold text-gray-900 hover:text-primary"
+                          >
+                            {product!.name}
+                          </Link>
+                          <p className="mt-0.5 text-[10px] text-gray-500">
+                            ${product!.price.toFixed(2)}
+                            {variant ? ` · Color: ${variant}` : ''}
+                          </p>
+                        </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
                         <button
@@ -232,6 +250,7 @@ function Bag() {
                         </button>
                         <button
                           type="button"
+                          aria-label={`Remove ${product!.name} from saved items`}
                           onClick={() => removeSavedItem(product!.id, variant)}
                           className="cursor-pointer text-gray-500 hover:text-rose-600"
                         >
@@ -267,7 +286,7 @@ function Bag() {
             {bagItems.length > 0 && (
               <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[10px] font-medium text-emerald-700">
                 {shipping === 0
-                  ? `Free shipping unlocked (orders over $${FREE_SHIPPING_LIMIT})`
+                  ? `Free shipping unlocked (orders of $${FREE_SHIPPING_LIMIT} or more)`
                   : `Add $${amountRemaining.toFixed(2)} more for free shipping`}
               </p>
             )}
@@ -287,16 +306,18 @@ function Bag() {
 
       <Footer />
 
-      {/* Checkout preview popup modal */}
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={handleCloseCheckout}
-        items={bagItems}
-        user={user}
-        itemsSubtotal={subtotal}
-        shippingFee={shipping}
-        estimatedTotal={total}
-      />
+      {/* Checkout preview popup modal (mounted only while open so state resets on reopen) */}
+      {isCheckoutOpen && (
+        <CheckoutModal
+          isOpen
+          onClose={handleCloseCheckout}
+          items={bagItems}
+          user={user}
+          itemsSubtotal={subtotal}
+          shippingFee={shipping}
+          estimatedTotal={total}
+        />
+      )}
     </div>
   );
 }

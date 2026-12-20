@@ -112,10 +112,13 @@ function SignUp() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setRole('shopper')}
+                  onClick={() => {
+                    setRole('shopper');
+                    setSubmitted(false);
+                  }}
                   className={`cursor-pointer rounded-xl border px-3 py-2.5 text-left ${
                     role === 'shopper'
-                      ? 'border-primary bg-blue-50/40 ring-1 ring-primary'
+                      ? 'border-primary bg-blue-50/30 ring-1 ring-primary'
                       : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
@@ -127,10 +130,13 @@ function SignUp() {
 
                 <button
                   type="button"
-                  onClick={() => setRole('seller')}
+                  onClick={() => {
+                    setRole('seller');
+                    setSubmitted(false);
+                  }}
                   className={`cursor-pointer rounded-xl border px-3 py-2.5 text-left ${
                     role === 'seller'
-                      ? 'border-primary bg-blue-50/40 ring-1 ring-primary'
+                      ? 'border-primary bg-blue-50/30 ring-1 ring-primary'
                       : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
@@ -150,7 +156,10 @@ function SignUp() {
                   name="firstName"
                   required
                   value={firstName}
-                  onChange={(event) => setFirstName(event.target.value)}
+                  onChange={(event) => {
+                    setFirstName(event.target.value);
+                    setSubmitted(false);
+                  }}
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
                 />
               </label>
@@ -160,7 +169,10 @@ function SignUp() {
                   name="lastName"
                   required
                   value={lastName}
-                  onChange={(event) => setLastName(event.target.value)}
+                  onChange={(event) => {
+                    setLastName(event.target.value);
+                    setSubmitted(false);
+                  }}
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
                 />
               </label>
@@ -192,7 +204,10 @@ function SignUp() {
                 minLength={8}
                 required
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setSubmitted(false);
+                }}
                 placeholder="At least 8 characters"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
               />

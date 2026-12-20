@@ -1,5 +1,5 @@
-// Import useState and FormEvent from React
-import { useState, type FormEvent } from 'react';
+// Import useEffect, useState, and FormEvent from React
+import { useEffect, useState, type FormEvent } from 'react';
 // Import close (X) icon
 import { X } from 'lucide-react';
 // Import Address type for UI display
@@ -25,6 +25,18 @@ function AddressModal({ addressToEdit, onClose, onSubmitPreview }: AddressModalP
   const [country, setCountry] = useState(addressToEdit?.country ?? 'Morocco');
   const [isDefault, setIsDefault] = useState(addressToEdit?.isDefault ?? false);
 
+  // Close the modal when pressing Escape
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   // Close the modal after submitting the UI form (no frontend CRUD)
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -34,11 +46,20 @@ function AddressModal({ addressToEdit, onClose, onSubmitPreview }: AddressModalP
 
   return (
     // Dark backdrop overlay centered over the screen
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-6 shadow-2xl sm:p-8">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="address-modal-title"
+        className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-6 shadow-2xl sm:p-8"
+        onClick={(event) => event.stopPropagation()}
+      >
         {/* Modal header */}
         <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-          <h3 className="text-lg font-bold text-gray-900">
+          <h3 id="address-modal-title" className="text-lg font-bold text-gray-900">
             {addressToEdit ? 'Edit address' : 'Add address'}
           </h3>
           <button

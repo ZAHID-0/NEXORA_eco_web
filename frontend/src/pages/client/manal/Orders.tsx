@@ -1,5 +1,5 @@
-// Import useState for filter tab, search query, and selected order modal
-import { useState } from 'react';
+// Import useEffect and useState for filter tab, search query, and selected order modal
+import { useEffect, useState } from 'react';
 // Import Search and X (close) icons
 import { Search, X } from 'lucide-react';
 // Import Link for navigating to products, stores, or shop
@@ -25,12 +25,19 @@ const filterButtons: { id: OrderFilterStatus; label: string }[] = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
-// Return a readable label and Tailwind badge color for each order status
+// Return a readable label and theme-safe badge color for each order status
 function getStatusBadge(status: OrderStatus) {
-  if (status === 'processing') return { label: 'Processing', style: 'bg-amber-50 text-amber-700' };
+  if (status === 'processing') return { label: 'Processing', style: 'bg-gray-100 text-gray-700' };
   if (status === 'in_transit') return { label: 'In transit', style: 'bg-blue-50 text-primary' };
   if (status === 'delivered') return { label: 'Delivered', style: 'bg-emerald-50 text-emerald-700' };
   return { label: 'Cancelled', style: 'bg-rose-50 text-rose-600' };
+}
+
+// Format an ISO date string (YYYY-MM-DD) for display
+function formatOrderDate(date: string) {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // Orders page UI component (/orders and /account/orders)
@@ -45,6 +52,20 @@ function Orders() {
   const [search, setSearch] = useState('');
   // Order currently open in the details popup (or null when closed)
   const [selectedOrder, setSelectedOrder] = useState<SellerOrder | null>(null);
+
+  // Close the order details modal when pressing Escape
+  useEffect(() => {
+    if (!selectedOrder) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setSelectedOrder(null);
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [selectedOrder]);
 
   // Count orders still being processed or delivered for the sidebar badge
   const activeOrdersCount = user
@@ -155,7 +176,10 @@ function Orders() {
 
               {/* Count of matching orders */}
               <p className="mt-4 text-xs text-gray-500">
-                Showing <strong className="text-gray-800">{visibleOrders.length} orders</strong>
+                Showing{' '}
+                <strong className="text-gray-800">
+                  {visibleOrders.length} {visibleOrders.length === 1 ? 'order' : 'orders'}
+                </strong>
               </p>
 
               {/* Orders list */}
@@ -189,7 +213,7 @@ function Orders() {
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-gray-500">
-                            {order.date} · {itemCount} {itemCount === 1 ? 'item' : 'items'} ·{' '}
+                            {formatOrderDate(order.date)} · {itemCount} {itemCount === 1 ? 'item' : 'items'} ·{' '}
                             <Link
                               to={`/store/${order.storeId}`}
                               className="hover:text-primary hover:underline"
@@ -242,17 +266,29 @@ function Orders() {
 
       {/* Order details modal popup */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setSelectedOrder(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-details-title"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-gray-100 pb-4">
               <div>
-                <h3 className="text-xl font-bold text-gray-900">{selectedOrder.id}</h3>
+                <h3 id="order-details-title" className="text-xl font-bold text-gray-900">
+                  {selectedOrder.id}
+                </h3>
                 <p className="text-xs text-gray-500">
-                  Ordered on {selectedOrder.date} from {getStoreName(selectedOrder.storeId)}
+                  Ordered on {formatOrderDate(selectedOrder.date)} from {getStoreName(selectedOrder.storeId)}
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="Close order details"
                 onClick={() => setSelectedOrder(null)}
                 className="cursor-pointer rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
               >
@@ -262,9 +298,9 @@ function Orders() {
 
             {/* List of items inside the selected order */}
             <div className="my-5 space-y-3">
-              {selectedOrder.items.map((item) => (
+              {selectedOrder.items.map((item, index) => (
                 <div
-                  key={item.productId}
+                  key={`${item.productId}-${index}`}
                   className="flex items-center justify-between border-b border-gray-100 pb-2 last:border-b-0"
                 >
                   <div className="flex items-center gap-3">

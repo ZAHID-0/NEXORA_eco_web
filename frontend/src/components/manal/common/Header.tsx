@@ -1,7 +1,7 @@
-// Import useState and FormEvent from React
-import { useState, type FormEvent } from 'react';
-// Import Link and useNavigate for page navigation
-import { Link, useNavigate } from 'react-router-dom';
+// Import useEffect, useRef, useState, and FormEvent from React
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+// Import Link, useLocation, and useNavigate for page navigation
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 // Import icons for dropdown, logout, orders, search, bag, store, and user
 import {
   ChevronDown,
@@ -39,13 +39,46 @@ function Header({ showTabs = true }: HeaderProps) {
   const user = users[0] ?? null;
   // Read cart items from MarketplaceContext
   const { cartItems } = useMarketplace();
-  // Hook used to redirect on search
+  // Hook used to redirect on search and read URL query params
+  const location = useLocation();
   const navigate = useNavigate();
+  // Ref for the user dropdown menu so outside clicks can close it
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // State for the search bar text
-  const [searchQuery, setSearchQuery] = useState('');
+  // State for the search bar text, synced with the current URL's ?q= parameter
+  const urlQuery = new URLSearchParams(location.search).get('q') ?? '';
+  const [searchDraft, setSearchDraft] = useState({
+    value: urlQuery,
+    locationSearch: location.search,
+  });
+  const searchQuery =
+    searchDraft.locationSearch === location.search ? searchDraft.value : urlQuery;
   // State controlling whether the user profile dropdown menu is open
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close the user dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   // Sum up all item quantities in the shopping bag
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
@@ -75,8 +108,14 @@ function Header({ showTabs = true }: HeaderProps) {
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
+              aria-label="Search products"
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              onChange={(event) =>
+                setSearchDraft({
+                  value: event.target.value,
+                  locationSearch: location.search,
+                })
+              }
               placeholder="Search products, stores and more"
               className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-gray-900 outline-none focus:border-primary focus:bg-white"
             />
@@ -105,10 +144,12 @@ function Header({ showTabs = true }: HeaderProps) {
 
           {/* Show user dropdown when signed in, or Sign in / Create account links when signed out */}
           {user ? (
-            <div className="relative">
+            <div className="relative" ref={dropdownRef}>
               {/* Button that toggles the user menu dropdown */}
               <button
                 type="button"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
                 onClick={() => setMenuOpen(!menuOpen)}
                 className="flex cursor-pointer items-center gap-2 rounded-full p-1 hover:bg-gray-100"
               >
