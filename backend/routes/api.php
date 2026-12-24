@@ -20,17 +20,15 @@ use App\Http\Controllers\Zahid\OrderController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
-Route::get('/stores', [StoreController::class, 'index']);
-Route::get('/stores/{store}', [StoreController::class, 'show']);
-Route::get('/categories', [CategoryController::class, 'index']);
-Route::get('/stores/{store}/products', [CatalogProductController::class, 'indexByStore']);
-Route::get('/products/{product}', [CatalogProductController::class, 'show']);
 
+Route::get('/stores', [StoreController::class, 'index'])->name('store.index');
+Route::get('/stores/{id}', [StoreController::class, 'show'])->name('store.show');
+Route::get('/categories', [CategoryController::class, 'index'])->name('category.index');
+Route::get('/categories/{id}', [CategoryController::class, 'show'])->name('category.show');
+Route::get('/stores/{id}/products', [CatalogProductController::class, 'indexByStore'])->name('product.indexByStore');
+Route::get('/products/{id}', [CatalogProductController::class, 'show'])->name('product.show');
 
 Route::get('/products/{product}/reviews', [ReviewController::class, 'index']);
-
-
-Route::post('/image-search', [ImageSearchController::class, 'search']);
 
 // middleware because the user should be verified to have accesss
 Route::middleware('auth:sanctum')->group(function () {
@@ -38,41 +36,40 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
 
-    Route::post('/stores', [StoreController::class, 'store']);
-    Route::put('/stores/{store}', [StoreController::class, 'update']);
-    Route::delete('/stores/{store}', [StoreController::class, 'destroy']);
+    Route::post('/image-search', [ImageSearchController::class, 'search'])->name('imageSearch.search');
 
-    
+    Route::post('/stores', [StoreController::class, 'store'])->name('store.store');
+    Route::put('/stores/{id}', [StoreController::class, 'update'])->name('store.update');
+    Route::delete('/stores/{id}', [StoreController::class, 'destroy'])->name('store.destroy');
+
+    Route::post('/categories', [CategoryController::class, 'store'])->name('category.store');
+    Route::put('/categories/{id}', [CategoryController::class, 'update'])->name('category.update');
+    Route::delete('/categories/{id}', [CategoryController::class, 'destroy'])->name('category.destroy');
+
     Route::post('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'store']);
     Route::delete('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'destroy']);
 
-    
     Route::post('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'store']);
     Route::delete('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'destroy']);
 
-    
     Route::post('/stores/{store}/products', [ProductController::class, 'store']);
     Route::put('/stores/{store}/products/{product}', [ProductController::class, 'update']);
     Route::delete('/stores/{store}/products/{product}', [ProductController::class, 'destroy']);
 
-    
     Route::post('/stores/{store}/follow', [StoreFollowController::class, 'store']);
     Route::delete('/stores/{store}/follow', [StoreFollowController::class, 'destroy']);
     Route::post('/products/{product}/like', [ProductLikeController::class, 'store']);
     Route::delete('/products/{product}/like', [ProductLikeController::class, 'destroy']);
 
-    
     Route::post('/products/{product}/reviews', [ReviewController::class, 'store']);
     Route::put('/reviews/{review}', [ReviewController::class, 'update']);
     Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
 
-    
     Route::get('/orders', [OrderController::class, 'index']);
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
     Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus']);
 
-    
     Route::post('/conversation/open', [ConversationController::class, 'open']);
     Route::get('/conversation/messages', [MessageController::class, 'index']);
     Route::post('/conversation/messages', [MessageController::class, 'store']);
