@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-import CategoryPills from '../../../components/zahid/common/CategoryPills';
-import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
-import StoreGrid from '../../../components/zahid/common/StoreGrid';
+import { CategoryPills, MarketplacePage, StoreGrid } from '../../../components/zahid/common/ZahidCommon';
 import type { StoreSortOption } from '../../../types/zahid';
 
 const sortOptions: StoreSortOption[] = ['visits', 'followers', 'name'];

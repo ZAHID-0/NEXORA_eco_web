@@ -2,10 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Filter } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-import CategoryPills from '../../../components/zahid/common/CategoryPills';
-import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
-import Pagination from '../../../components/zahid/common/Pagination';
-import ProductGrid from '../../../components/zahid/common/ProductGrid';
+import { CategoryPills, MarketplacePage, Pagination, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import type { ProductSortOption } from '../../../types/zahid';
 
 const sortOptions: ProductSortOption[] = ['recommended', 'price-asc', 'price-desc', 'newest'];
