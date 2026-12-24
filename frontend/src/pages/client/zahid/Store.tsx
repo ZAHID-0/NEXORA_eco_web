@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-import CategoryPills from '../../../components/zahid/common/CategoryPills';
-import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
-import Pagination from '../../../components/zahid/common/Pagination';
-import ProductGrid from '../../../components/zahid/common/ProductGrid';
-import StoreLayout from '../../../components/zahid/stores/StoreLayout';
+import { CategoryPills, MarketplacePage, Pagination, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
+import { StoreLayout } from '../../../components/zahid/stores/ZahidStore';
 import type { StoreTab } from '../../../types/zahid';
 
 const tabs: StoreTab[] = ['Products', 'About', 'Shipping'];

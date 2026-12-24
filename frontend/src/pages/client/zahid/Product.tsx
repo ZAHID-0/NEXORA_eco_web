@@ -4,8 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
-import MarketplacePage from '../../../components/zahid/common/MarketplacePage';
-import ProductGrid from '../../../components/zahid/common/ProductGrid';
+import { MarketplacePage, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import RatingStars from '../../../components/zahid/common/RatingStars';
 
 function ProductPage() {
