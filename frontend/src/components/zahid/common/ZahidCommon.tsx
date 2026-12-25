@@ -7,6 +7,7 @@ import type {
   ProductGridProps,
   StoreGridProps,
 } from '../../../types/zahid';
+import { ShoppingAssistant } from '../assistant/ShoppingAssistant';
 import ProductCard from '../products/ProductCard';
 import { StoreCard } from '../stores/ZahidStore';
 
@@ -18,6 +19,7 @@ export function MarketplacePage({ children }: MarketplacePageProps) {
         {children}
       </main>
       <Footer />
+      <ShoppingAssistant />
     </div>
   );
 }
