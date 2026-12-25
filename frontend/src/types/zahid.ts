@@ -119,3 +119,68 @@ export interface MarketplaceContextValue {
 export interface MarketplaceProviderProps {
   children: ReactNode;
 }
+
+export type AssistantSuggestionType = 'product' | 'store' | 'both' | 'none';
+
+export interface AssistantProductSuggestion {
+  id: string;
+  name: string;
+  price: number;
+  oldPrice?: number | null;
+  image?: string;
+  stock?: number;
+  storeName?: string;
+  reason: string;
+}
+
+export interface AssistantStoreSuggestion {
+  id: string;
+  name: string;
+  category?: string;
+  city?: string;
+  logo?: string;
+  reason: string;
+}
+
+export interface AssistantResponse {
+  reply: string;
+  suggestionType: AssistantSuggestionType;
+  products: AssistantProductSuggestion[];
+  stores: AssistantStoreSuggestion[];
+  engine?: string;
+}
+
+export interface AssistantChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  products?: AssistantProductSuggestion[];
+  stores?: AssistantStoreSuggestion[];
+}
+
+export interface ZahidUser {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  avatar_url?: string | null;
+}
+
+export interface ZahidAuthResponse {
+  user: ZahidUser;
+  token: string;
+}
+
+export interface ZahidConversation {
+  id: number;
+  user_id: number;
+  title: string | null;
+}
+
+export interface ZahidApiMessage {
+  id: number;
+  conversation_id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at?: string;
+}
