@@ -11,8 +11,8 @@ class AssistantService
 {
     public function reply(string $message, array $history = []): array
     {
-        $stores = $this->loadCatalog('stores', 'stores.json');
-        $products = $this->loadCatalog('products', 'products.json');
+        $stores = $this->loadCatalog('stores');
+        $products = $this->loadCatalog('products');
 
         $payload = json_encode([
             'message' => $message,
@@ -54,36 +54,23 @@ class AssistantService
         ];
     }
 
-    private function loadCatalog(string $table, string $jsonFile): array
+    private function loadCatalog(string $table): array
     {
-        $merged = [];
+        if (! Schema::hasTable($table)) {
+            return [];
+        }
 
-        // 1) Load temporary fake JSON test data from Zahid's frontend folder.
-        $jsonPath = dirname(base_path()).DIRECTORY_SEPARATOR.'frontend'.DIRECTORY_SEPARATOR.'src'.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'zahid'.DIRECTORY_SEPARATOR.$jsonFile;
-        if (is_file($jsonPath)) {
-            $decoded = json_decode((string) file_get_contents($jsonPath), true);
-            if (is_array($decoded)) {
-                foreach ($decoded as $row) {
-                    $id = (string) ($row['id'] ?? '');
-                    if ($id !== '') {
-                        $merged[$id] = $row;
-                    }
-                }
+        $rows = [];
+        foreach (DB::table($table)->get() as $row) {
+            $data = (array) $row;
+            $id = (string) ($data['id'] ?? $data['Id_stores'] ?? $data['Id_products'] ?? '');
+            if ($id !== '') {
+                $data['id'] = $id;
+                $rows[$id] = $data;
             }
         }
 
-        // 2) Merge real database rows on top (DB wins when IDs match).
-        if (Schema::hasTable($table)) {
-            foreach (DB::table($table)->get() as $row) {
-                $data = (array) $row;
-                $id = (string) ($data['id'] ?? '');
-                if ($id !== '') {
-                    $merged[$id] = $data;
-                }
-            }
-        }
-
-        return array_values($merged);
+        return array_values($rows);
     }
 
     private function attachDetails(array $result, array $stores, array $products): array

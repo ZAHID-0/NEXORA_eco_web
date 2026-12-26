@@ -3,35 +3,63 @@
 namespace App\Http\Controllers\Zahid;
 
 use App\Http\Controllers\Controller;
+use App\Models\Manal\Seller;
+use App\Models\Zahid\Shopper;
 use App\Models\Zahid\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
     public function register(Request $request)
     {
-        $user = new User;
-        $user->name = $request->input('name');
-        $user->email = $request->input('email');
-        $user->password = $request->input('password');
-        $user->phone = $request->input('phone');
-        $user->avatar_url = $request->input('avatar_url');
-        $user->save();
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'avatar_url' => ['nullable', 'string', 'max:255'],
+            'role' => ['sometimes', Rule::in(['shopper', 'seller'])],
+        ]);
+
+        $role = $validated['role'] ?? 'shopper';
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+            'phone' => $validated['phone'] ?? null,
+            'avatar_url' => $validated['avatar_url'] ?? null,
+        ]);
+
+        if ($role === 'seller') {
+            Seller::create(['user_id' => $user->id]);
+        } else {
+            Shopper::create(['user_id' => $user->id]);
+        }
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        return ['user' => $user, 'token' => $token];
+        return response()->json([
+            'user' => array_merge($user->toArray(), ['role' => $role]),
+            'token' => $token,
+        ], 201);
     }
 
     public function login(Request $request)
     {
-        $user = User::where('email', $request->input('email'))->first();
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
 
-        if ($user && Hash::check($request->input('password'), $user->password)) {
+        $user = User::where('email', $validated['email'])->first();
+
+        if ($user && Hash::check($validated['password'], $user->password)) {
+            $role = $user->seller()->exists() ? 'seller' : 'shopper';
             $token = $user->createToken('auth_token')->plainTextToken;
 
-            return ['user' => $user, 'token' => $token];
+            return ['user' => array_merge($user->toArray(), ['role' => $role]), 'token' => $token];
         }
 
         return response()->json(['message' => 'Invalid credentials'], 401);

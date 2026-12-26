@@ -9,11 +9,11 @@ import {
   Package,
   Search,
   ShoppingBag,
-  Store,
   User as UserIcon,
 } from 'lucide-react';
-// Import useDemoData to display read-only demo user preview info
-import { useDemoData } from '../../../contexts/data/DemoDataContext';
+// Import useAuthUser to display the real signed-in user from the backend
+import { useAuthUser } from '../../../services/zahid/useAuthUser';
+import { logoutUser } from '../../../services/zahid/authService';
 // Import useMarketplace to show the live shopping bag item count
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 // Import light/dark theme toggle button
@@ -34,9 +34,8 @@ function getInitials(name: string) {
 
 // Main navigation header shared across marketplace and account pages
 function Header({ showTabs = true }: HeaderProps) {
-  // Read read-only demo user preview data (no client-side authentication)
-  const { users } = useDemoData();
-  const user = users[0] ?? null;
+  // Read the real signed-in user (null when signed out)
+  const { user, isDemo } = useAuthUser();
   // Read cart items from MarketplaceContext
   const { cartItems } = useMarketplace();
   // Hook used to redirect on search and read URL query params
@@ -79,6 +78,13 @@ function Header({ showTabs = true }: HeaderProps) {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [menuOpen]);
+
+  // Sign out via Laravel and redirect to login
+  async function handleSignOut() {
+    setMenuOpen(false);
+    await logoutUser();
+    navigate('/login');
+  }
 
   // Sum up all item quantities in the shopping bag
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
@@ -170,7 +176,7 @@ function Header({ showTabs = true }: HeaderProps) {
                     <p className="truncate text-xs font-bold text-gray-900">{user.name}</p>
                     <p className="truncate text-[11px] text-gray-500">{user.email}</p>
                     <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-primary">
-                      {user.role}
+                      {user.role ?? 'shopper'}{isDemo ? ' · Demo' : ''}
                     </span>
                   </div>
 
@@ -192,29 +198,18 @@ function Header({ showTabs = true }: HeaderProps) {
                       <UserIcon size={14} className="text-gray-400" />
                       Personal details
                     </Link>
-                    {/* Show Seller dashboard link only when the user is a seller */}
-                    {user.role === 'seller' && (
-                      <Link
-                        to="/seller"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-primary"
-                      >
-                        <Store size={14} className="text-gray-400" />
-                        Seller dashboard
-                      </Link>
-                    )}
                   </div>
 
-                  {/* Sign out link (UI navigation only; auth is handled by the backend) */}
+                  {/* Sign out button */}
                   <div className="border-t border-gray-100 pt-1">
-                    <Link
-                      to="/login"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
                     >
                       <LogOut size={14} />
                       Sign out
-                    </Link>
+                    </button>
                   </div>
                 </div>
               )}

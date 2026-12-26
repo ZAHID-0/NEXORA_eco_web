@@ -2,9 +2,10 @@
 
 namespace App\Models\Zahid;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class Shopper extends User
+class Shopper extends Model
 {
     protected $table = 'shoppers';
 

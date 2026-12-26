@@ -3,13 +3,14 @@ import { useState, type FormEvent } from 'react';
 // Import icons for UI feedback and buttons
 import { ArrowRight, Check, ShoppingBag, Store } from 'lucide-react';
 // Import routing helpers to read query params
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 // Import the Nexora logo image
 import logoMark from '../../../assets/logo/logo-mark.svg';
 // Import the light/dark theme toggle button
 import ThemeToggle from '../../../components/common/ThemeToggle';
 // Import the UserRole type ('shopper' | 'seller')
 import type { UserRole } from '../../../types/manal';
+import { register } from '../../../services/manal/authService';
 
 // List of bullet-point benefits shown on the left side
 const benefits = [
@@ -20,6 +21,7 @@ const benefits = [
 
 // Sign Up page UI component (/signup) — account creation will be handled by the backend
 function SignUp() {
+  const navigate = useNavigate();
   // Read URL query parameters (for example ?role=seller)
   const [searchParams] = useSearchParams();
 
@@ -32,12 +34,22 @@ function SignUp() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
 
-  // Prevent page reload and display a UI-only notice (no frontend registration)
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setSubmitted(true);
+    setError('');
+    try {
+      const data = await register({
+        name: `${firstName} ${lastName}`.trim(),
+        email,
+        password,
+        role,
+      });
+      navigate(data.user.role === 'seller' ? '/seller' : '/');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Registration failed.');
+    }
   }
 
   return (
@@ -99,10 +111,9 @@ function SignUp() {
           </p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {/* Show UI-only notice after form submit */}
-            {submitted && (
-              <p role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-primary">
-                Frontend preview only — registration will be connected to the backend API.
+            {error && (
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {error}
               </p>
             )}
 
@@ -114,7 +125,6 @@ function SignUp() {
                   type="button"
                   onClick={() => {
                     setRole('shopper');
-                    setSubmitted(false);
                   }}
                   className={`cursor-pointer rounded-xl border px-3 py-2.5 text-left ${
                     role === 'shopper'
@@ -132,7 +142,6 @@ function SignUp() {
                   type="button"
                   onClick={() => {
                     setRole('seller');
-                    setSubmitted(false);
                   }}
                   className={`cursor-pointer rounded-xl border px-3 py-2.5 text-left ${
                     role === 'seller'
@@ -158,7 +167,6 @@ function SignUp() {
                   value={firstName}
                   onChange={(event) => {
                     setFirstName(event.target.value);
-                    setSubmitted(false);
                   }}
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
                 />
@@ -171,7 +179,6 @@ function SignUp() {
                   value={lastName}
                   onChange={(event) => {
                     setLastName(event.target.value);
-                    setSubmitted(false);
                   }}
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
                 />
@@ -188,7 +195,6 @@ function SignUp() {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  setSubmitted(false);
                 }}
                 placeholder="you@example.com"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
@@ -206,7 +212,6 @@ function SignUp() {
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
-                  setSubmitted(false);
                 }}
                 placeholder="At least 8 characters"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
