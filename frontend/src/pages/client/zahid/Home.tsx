@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Camera, Search } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
+import { useImageSearch } from '../../../contexts/manal/imageSearchContext';
 import { CategoryPills, MarketplacePage, ProductGrid, StoreGrid } from '../../../components/zahid/common/ZahidCommon';
 import { fetchBackendStores } from '../../../services/zahid/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
@@ -12,6 +13,7 @@ import sellerBg from '../../../assets/backgrounds/seller-cta-bg.webp';
 
 function Home() {
   const { products: demoProducts, stores: demoStores } = useDemoData();
+  const { openModal } = useImageSearch();
   const { isDemo } = useAuthUser();
   const navigate = useNavigate();
 
@@ -95,6 +97,15 @@ function Home() {
             </label>
             <button type="submit" className="rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-dark">
               Search
+            </button>
+            <button
+              type="button"
+              onClick={openModal}
+              aria-label="Search by image with AI"
+              title="Search by image with AI"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary"
+            >
+              <Camera size={17} />
             </button>
           </form>
         </div>

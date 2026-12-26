@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    'image_search' => [
+        'provider' => env('IMAGE_SEARCH_AI_PROVIDER', 'gemini'),
+        'timeout' => (int) env('IMAGE_SEARCH_AI_TIMEOUT', 30),
+        'max_results' => (int) env('IMAGE_SEARCH_MAX_RESULTS', 24),
+        'gemini' => [
+            'api_key' => env('GEMINI_API_KEY'),
+            'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        ],
+        'openai' => [
+            'api_key' => env('OPENAI_API_KEY'),
+            'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
+        ],
+    ],
+
 ];

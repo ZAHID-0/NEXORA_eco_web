@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Filter } from 'lucide-react';
+import { Camera, Filter, Sparkles, X } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
+import { useImageSearch } from '../../../contexts/manal/imageSearchContext';
 import { CategoryPills, MarketplacePage, Pagination, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import type { ProductSortOption } from '../../../types/zahid';
 
@@ -10,8 +11,11 @@ const productsPerPage = 9;
 
 function Shop() {
   const { products, stores } = useDemoData();
+  const { result: aiSearchResult, openModal: openImageSearchModal, clearResult: clearAiSearchResult } = useImageSearch();
   const [searchParams, setSearchParams] = useSearchParams();
-  const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category)))];
+  const isAiImageMode = searchParams.get('mode') === 'ai-image' && aiSearchResult !== null;
+  const sourceProducts = isAiImageMode ? aiSearchResult.products : products;
+  const categories = ['All products', ...Array.from(new Set(sourceProducts.map((product) => product.category)))];
   const requestedCategory = searchParams.get('category');
   const selectedCategory = categories.find((category) => (
     category.toLowerCase() === requestedCategory?.toLowerCase()
@@ -21,7 +25,7 @@ function Shop() {
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState<ProductSortOption>('recommended');
-  const filterKey = `${searchTerm}|${selectedCategory}`;
+  const filterKey = `${searchTerm}|${selectedCategory}|${isAiImageMode ? aiSearchResult.searchedAt : ''}`;
   const [pagination, setPagination] = useState({ filterKey: '', page: 1 });
   const page = pagination.filterKey === filterKey ? pagination.page : 1;
 
@@ -55,7 +59,17 @@ function Shop() {
     setSearchParams({});
   }
 
-  const visibleProducts = products
+  function clearAiImageSearch() {
+    clearAiSearchResult();
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('mode');
+      return next;
+    });
+    setPage(1);
+  }
+
+  const visibleProducts = sourceProducts
     .filter((product) => {
       const store = stores.find((entry) => entry.id === product.storeId);
       const storeName = store?.name ?? '';
@@ -95,6 +109,52 @@ function Shop() {
           <span className="font-bold text-gray-700">Showing {pageProducts.length} of {visibleProducts.length} products</span>
         </p>
       </header>
+
+      {isAiImageMode && (
+        <div className="my-4 flex flex-wrap items-center gap-4 rounded-xl border border-primary/20 bg-primary-light/40 p-4">
+          {aiSearchResult.previewUrl && (
+            <img
+              src={aiSearchResult.previewUrl}
+              alt="Searched image preview"
+              className="h-16 w-16 shrink-0 rounded-lg border border-gray-200 bg-white object-cover"
+            />
+          )}
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-primary">
+              <Sparkles size={14} /> AI image search results ({aiSearchResult.resultsCount})
+            </p>
+            <p className="text-sm font-medium text-gray-800">{aiSearchResult.aiAnalysis.description}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {aiSearchResult.aiAnalysis.category && (
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-gray-700">
+                  {aiSearchResult.aiAnalysis.category}
+                </span>
+              )}
+              {aiSearchResult.aiAnalysis.keywords.slice(0, 6).map((keyword) => (
+                <span key={keyword} className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-gray-600">
+                  {keyword}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openImageSearchModal}
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-primary hover:text-primary"
+            >
+              <Camera size={14} /> New image
+            </button>
+            <button
+              type="button"
+              onClick={clearAiImageSearch}
+              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-500 hover:bg-white hover:text-rose-600"
+            >
+              <X size={14} /> Clear
+            </button>
+          </div>
+        </div>
+      )}
 
       <CategoryPills
         categories={categories}

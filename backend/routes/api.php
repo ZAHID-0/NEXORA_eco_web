@@ -30,13 +30,17 @@ Route::get('/products/{id}', [CatalogProductController::class, 'show'])->name('p
 
 Route::get('/products/{product}/reviews', [ReviewController::class, 'index']);
 
+// Public AI image search (links Id_USER when a Sanctum Bearer token is supplied)
+Route::post('/image-search', [ImageSearchController::class, 'search'])->name('imageSearch.search');
+
 // middleware because the user should be verified to have accesss
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
 
-    Route::post('/image-search', [ImageSearchController::class, 'search'])->name('imageSearch.search');
+    Route::get('/image-search/history', [ImageSearchController::class, 'history'])->name('imageSearch.history');
+    Route::delete('/image-search/{id}', [ImageSearchController::class, 'destroy'])->name('imageSearch.destroy');
 
     Route::post('/stores', [StoreController::class, 'store'])->name('store.store');
     Route::put('/stores/{id}', [StoreController::class, 'update'])->name('store.update');

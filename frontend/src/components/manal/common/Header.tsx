@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 // Import Link, useLocation, and useNavigate for page navigation
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-// Import icons for dropdown, logout, orders, search, bag, store, and user
+// Import icons for dropdown, logout, orders, search, bag, store, camera, and user
 import {
+  Camera,
   ChevronDown,
   LogOut,
   Package,
@@ -16,10 +17,13 @@ import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import { logoutUser } from '../../../services/zahid/authService';
 // Import useMarketplace to show the live shopping bag item count
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
+// Import useImageSearch to open the AI visual search dialog
+import { useImageSearch } from '../../../contexts/manal/imageSearchContext';
 // Import light/dark theme toggle button
 import ThemeToggle from '../../common/ThemeToggle';
 // Import the category tabs bar shown below the header
 import NavTabs from './NavTabs';
+import ImageSearchModal from './ImageSearchModal';
 
 // Props accepted by Header
 interface HeaderProps {
@@ -38,6 +42,8 @@ function Header({ showTabs = true }: HeaderProps) {
   const { user, isDemo } = useAuthUser();
   // Read cart items from MarketplaceContext
   const { cartItems } = useMarketplace();
+  // Open handler for the AI visual search modal
+  const { openModal } = useImageSearch();
   // Hook used to redirect on search and read URL query params
   const location = useLocation();
   const navigate = useNavigate();
@@ -123,8 +129,17 @@ function Header({ showTabs = true }: HeaderProps) {
                 })
               }
               placeholder="Search products, stores and more"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-gray-900 outline-none focus:border-primary focus:bg-white"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-12 text-sm text-gray-900 outline-none focus:border-primary focus:bg-white"
             />
+            <button
+              type="button"
+              onClick={openModal}
+              aria-label="Search products by image with AI"
+              title="Search by image with AI"
+              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-primary-light hover:text-primary"
+            >
+              <Camera size={16} />
+            </button>
           </div>
         </form>
 
@@ -233,6 +248,9 @@ function Header({ showTabs = true }: HeaderProps) {
 
       {/* Category tabs bar (shown when showTabs is true) */}
       {showTabs && <NavTabs />}
+
+      {/* AI visual search dialog */}
+      <ImageSearchModal />
     </header>
   );
 }
