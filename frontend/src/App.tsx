@@ -22,6 +22,7 @@ import Statistics from './pages/seller/oussama/Statistics'
 import Custumers from './pages/seller/oussama/Custumers'
 import StoreSetings from './pages/seller/oussama/StoreSetings'
 import SellerPortal from './components/oussama/SellerPortal'
+import { RoleRoute } from './components/zahid/common/RoleRoute'
 import { DemoDataProvider } from './contexts/data/DemoDataProvider'
 import { ThemeProvider } from './contexts/theme/ThemeProvider'
 
@@ -34,27 +35,33 @@ function App() {
             <SellerProvider>
               <div className="min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500">
                 <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/shop" element={<Shop />} />
-                  <Route path="/stores" element={<Stores />} />
-                  <Route path="/store" element={<Store />} />
-                  <Route path="/store/:storeId" element={<Store />} />
-                  <Route path="/product" element={<Product />} />
-                  <Route path="/product/:productId" element={<Product />} />
-                  <Route path="/account" element={<Account />} />
-                  <Route path="/orders" element={<Orders />} />
-                  <Route path="/account/orders" element={<Orders />} />
-                  <Route path="/bag" element={<Bag />} />
+                  {/* Public auth routes */}
                   <Route path="/login" element={<Login />} />
                   <Route path="/signup" element={<SignUp />} />
-                  <Route path="/seller" element={<Dashboard />} />
-                  <Route path="/seller/products" element={<Products />} />
-                  <Route path="/seller/add-product" element={<AddProduct />} />
-                  <Route path="/seller/statistics" element={<Statistics />} />
-                  <Route path="/seller/customers" element={<Custumers />} />
-                  <Route path="/seller/settings" element={<StoreSetings />} />
-                  <Route path="/seller/portal" element={<SellerPortal />} />
-                  <Route path="*" element={<Home />} />
+
+                  {/* Shopper interface (guests + shoppers only) */}
+                  <Route path="/" element={<RoleRoute allowed="shopper"><Home /></RoleRoute>} />
+                  <Route path="/shop" element={<RoleRoute allowed="shopper"><Shop /></RoleRoute>} />
+                  <Route path="/stores" element={<RoleRoute allowed="shopper"><Stores /></RoleRoute>} />
+                  <Route path="/store" element={<RoleRoute allowed="shopper"><Store /></RoleRoute>} />
+                  <Route path="/store/:storeId" element={<RoleRoute allowed="shopper"><Store /></RoleRoute>} />
+                  <Route path="/product" element={<RoleRoute allowed="shopper"><Product /></RoleRoute>} />
+                  <Route path="/product/:productId" element={<RoleRoute allowed="shopper"><Product /></RoleRoute>} />
+                  <Route path="/account" element={<RoleRoute allowed="shopper"><Account /></RoleRoute>} />
+                  <Route path="/orders" element={<RoleRoute allowed="shopper"><Orders /></RoleRoute>} />
+                  <Route path="/account/orders" element={<RoleRoute allowed="shopper"><Orders /></RoleRoute>} />
+                  <Route path="/bag" element={<RoleRoute allowed="shopper"><Bag /></RoleRoute>} />
+
+                  {/* Seller interface (sellers only) */}
+                  <Route path="/seller" element={<RoleRoute allowed="seller"><Dashboard /></RoleRoute>} />
+                  <Route path="/seller/products" element={<RoleRoute allowed="seller"><Products /></RoleRoute>} />
+                  <Route path="/seller/add-product" element={<RoleRoute allowed="seller"><AddProduct /></RoleRoute>} />
+                  <Route path="/seller/statistics" element={<RoleRoute allowed="seller"><Statistics /></RoleRoute>} />
+                  <Route path="/seller/customers" element={<RoleRoute allowed="seller"><Custumers /></RoleRoute>} />
+                  <Route path="/seller/settings" element={<RoleRoute allowed="seller"><StoreSetings /></RoleRoute>} />
+                  <Route path="/seller/portal" element={<RoleRoute allowed="seller"><SellerPortal /></RoleRoute>} />
+
+                  <Route path="*" element={<RoleRoute allowed="shopper"><Home /></RoleRoute>} />
                 </Routes>
               </div>
             </SellerProvider>

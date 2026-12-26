@@ -1,17 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import { CategoryPills, MarketplacePage, StoreGrid } from '../../../components/zahid/common/ZahidCommon';
-import type { StoreSortOption } from '../../../types/zahid';
+import { fetchBackendStores } from '../../../services/zahid/storeService';
+import { useAuthUser } from '../../../services/zahid/useAuthUser';
+import type { Store, StoreSortOption } from '../../../types/zahid';
 
 const sortOptions: StoreSortOption[] = ['visits', 'followers', 'name'];
 
 function Stores() {
-  const { stores } = useDemoData();
+  const { stores: demoStores } = useDemoData();
+  const { isDemo } = useAuthUser();
+
+  const [backendStores, setBackendStores] = useState<Store[]>([]);
+  const [storesLoaded, setStoresLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
   const [search, setSearch] = useState('');
-  const categories = ['All stores', ...Array.from(new Set(stores.map((store) => store.category)))];
   const [selectedCategory, setSelectedCategory] = useState('All stores');
   const [sortBy, setSortBy] = useState<StoreSortOption>('visits');
+
+  useEffect(() => {
+    if (isDemo) return;
+    let active = true;
+    fetchBackendStores()
+      .then((rows) => {
+        if (active) {
+          setBackendStores(rows);
+          setLoadError('');
+        }
+      })
+      .catch((error) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load stores.');
+      })
+      .finally(() => {
+        if (active) setStoresLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isDemo]);
+
+  const loadingStores = !isDemo && !storesLoaded;
+  const stores = isDemo ? demoStores : backendStores;
+  const categories = ['All stores', ...Array.from(new Set(stores.map((store) => store.category)))];
   const searchTerm = search.trim().toLowerCase();
 
   const visibleStores = stores
@@ -31,11 +63,12 @@ function Stores() {
   return (
     <MarketplacePage>
       <header className="my-4">
-        <p className="text-sm font-semibold tracking-wider text-primary">INDEPENDENT STORES</p>
+        <p className="text-sm font-semibold tracking-wider text-primary">
+          INDEPENDENT STORES{isDemo ? ' · DEMO DATA' : ''}
+        </p>
         <h1 className="my-1 text-4xl font-bold text-gray-800">Every shop, in one place.</h1>
-        <p className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-gray-500">
-          <span>Browse independent stores and makers.</span>
-          <span className="font-bold">Showing {visibleStores.length} of {stores.length} stores</span>
+        <p className="text-sm font-semibold text-gray-500">
+          Browse independent stores and makers. Showing <strong className="text-gray-800">{visibleStores.length}</strong> of {stores.length} stores.
         </p>
       </header>
 
@@ -68,15 +101,31 @@ function Stores() {
         </label>
       </div>
 
-      <CategoryPills
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onSelect={setSelectedCategory}
-      />
+      {categories.length > 2 && (
+        <CategoryPills
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelect={setSelectedCategory}
+        />
+      )}
 
-      {visibleStores.length > 0
-        ? <StoreGrid stores={visibleStores} />
-        : <p className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">No stores match your search.</p>}
+      {loadError && (
+        <p role="alert" className="my-4 rounded-xl bg-rose-50 p-4 text-sm font-medium text-rose-600">
+          {loadError}
+        </p>
+      )}
+
+      {loadingStores ? (
+        <p className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+          Loading stores...
+        </p>
+      ) : visibleStores.length > 0 ? (
+        <StoreGrid stores={visibleStores} />
+      ) : (
+        <p className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+          {isDemo ? 'No stores match your search.' : 'No stores have been created yet.'}
+        </p>
+      )}
     </MarketplacePage>
   );
 }

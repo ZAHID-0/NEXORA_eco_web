@@ -3,24 +3,30 @@ import { useState, type FormEvent } from 'react';
 // Import arrow icon for the submit button
 import { ArrowRight } from 'lucide-react';
 // Import Link for navigation
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 // Import the Nexora logo image
 import logoMark from '../../../assets/logo/logo-mark.svg';
 // Import the dark/light theme toggle button
 import ThemeToggle from '../../../components/common/ThemeToggle';
+import { login } from '../../../services/manal/authService';
 
 // Login page UI component (/login) — authentication will be handled by the backend
 function Login() {
+  const navigate = useNavigate();
   // UI state for the email and password inputs
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  // UI state for showing a preview message after form submission
-  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
 
-  // Prevent page reload and display a UI-only notice (no frontend authentication)
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setSubmitted(true);
+    setError('');
+    try {
+      const data = await login(email, password);
+      navigate(data.user.role === 'seller' ? '/seller' : '/');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Sign-in failed.');
+    }
   }
 
   return (
@@ -69,10 +75,9 @@ function Login() {
 
           {/* Login form (UI only) */}
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            {/* Show UI-only notice after form submit */}
-            {submitted && (
-              <p role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-medium text-primary">
-                Frontend preview only — sign-in will be connected to the backend API.
+            {error && (
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {error}
               </p>
             )}
 
@@ -86,7 +91,6 @@ function Login() {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  setSubmitted(false);
                 }}
                 placeholder="you@example.com"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"
@@ -103,7 +107,6 @@ function Login() {
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
-                  setSubmitted(false);
                 }}
                 placeholder="Your password"
                 className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-normal outline-none focus:border-primary"

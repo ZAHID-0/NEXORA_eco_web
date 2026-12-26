@@ -51,6 +51,11 @@ class User extends Authenticatable
         return $this->hasOne(Shopper::class);
     }
 
+    public function seller()
+    {
+        return $this->hasOne(\App\Models\Manal\Seller::class);
+    }
+
     public function orders()
     {
         return $this->hasMany(Order::class);

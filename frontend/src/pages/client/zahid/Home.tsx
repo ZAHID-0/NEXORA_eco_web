@@ -1,17 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import { CategoryPills, MarketplacePage, ProductGrid, StoreGrid } from '../../../components/zahid/common/ZahidCommon';
-import heroBg from '../../../assets/backgrounds/hero-bg.webp'
-import sellerBg from '../../../assets/backgrounds/seller-cta-bg.webp'
+import { fetchBackendStores } from '../../../services/zahid/storeService';
+import { useAuthUser } from '../../../services/zahid/useAuthUser';
+import type { Store } from '../../../types/zahid';
+import heroBg from '../../../assets/backgrounds/hero-bg.webp';
+import sellerBg from '../../../assets/backgrounds/seller-cta-bg.webp';
 
 function Home() {
-  const { products, stores } = useDemoData();
+  const { products: demoProducts, stores: demoStores } = useDemoData();
+  const { isDemo } = useAuthUser();
   const navigate = useNavigate();
+
+  const [backendStores, setBackendStores] = useState<Store[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Everything');
+
+  useEffect(() => {
+    if (isDemo) return;
+    let active = true;
+    fetchBackendStores()
+      .then((rows) => {
+        if (active) setBackendStores(rows);
+      })
+      .catch(() => {
+        if (active) setBackendStores([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isDemo]);
+
+  const stores = isDemo ? demoStores : backendStores;
+  const products = isDemo ? demoProducts : [];
   const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category)))];
   const searchTerm = search.trim().toLowerCase();
 
@@ -43,7 +67,7 @@ function Home() {
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = search.trim();
-    if (query) navigate(`/shop?q=${encodeURIComponent(query)}`);
+    if (query) navigate(`/stores?q=${encodeURIComponent(query)}`);
   }
 
   return (
@@ -55,7 +79,7 @@ function Home() {
             A better kind of browse. Meet independent stores, thoughtful makers, and the pieces you'll keep close.
           </p>
           <h2 className="text-[0.65rem] font-bold tracking-widest text-primary">
-            A MARKETPLACE WITH A LITTLE MORE MEANING
+            A MARKETPLACE WITH A LITTLE MORE MEANING{isDemo ? ' · DEMO DATA' : ''}
           </h2>
           <form onSubmit={submitSearch} className="relative mt-5 flex max-w-lg gap-2">
             <label className="relative min-w-0 flex-1">
@@ -81,15 +105,17 @@ function Home() {
         />
       </div>
 
-      <section>
-        <h2 className="text-2xl font-bold text-gray-900">Browse your way</h2>
-        <p className="mt-0.5 text-xs font-medium text-gray-500">A few good places to start.</p>
-        <CategoryPills
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onSelect={setSelectedCategory}
-        />
-      </section>
+      {isDemo && (
+        <section>
+          <h2 className="text-2xl font-bold text-gray-900">Browse your way</h2>
+          <p className="mt-0.5 text-xs font-medium text-gray-500">A few good places to start.</p>
+          <CategoryPills
+            categories={categories}
+            selectedCategory={selectedCategory}
+            onSelect={setSelectedCategory}
+          />
+        </section>
+      )}
 
       <section className="mt-8">
         <div className="flex items-center justify-between gap-3">
@@ -98,9 +124,13 @@ function Home() {
         </div>
         <p className="mt-0.5 text-xs font-medium text-gray-500">The independent shops shoppers are exploring this month.</p>
         <div className="my-4">
-          {mostVisited.length > 0
-            ? <StoreGrid stores={mostVisited} ranked />
-            : <p className="rounded-xl bg-white p-6 text-sm text-gray-500">No stores match this search.</p>}
+          {mostVisited.length > 0 ? (
+            <StoreGrid stores={mostVisited} ranked />
+          ) : (
+            <p className="rounded-xl bg-white p-6 text-sm text-gray-500">
+              {isDemo ? 'No stores match this search.' : 'No stores have been created yet.'}
+            </p>
+          )}
         </div>
       </section>
 
@@ -113,9 +143,13 @@ function Home() {
         </div>
         <p className="mt-0.5 text-xs font-medium text-gray-500">Fresh from independent stores.</p>
         <div className="my-4">
-          {filteredProducts.length > 0
-            ? <ProductGrid products={filteredProducts} />
-            : <p className="rounded-xl bg-white p-6 text-sm text-gray-500">No products match this search.</p>}
+          {filteredProducts.length > 0 ? (
+            <ProductGrid products={filteredProducts} />
+          ) : (
+            <p className="rounded-xl bg-white p-6 text-sm text-gray-500">
+              {isDemo ? 'No products match this search.' : 'Products will appear here once Oussama’s products backend is connected.'}
+            </p>
+          )}
         </div>
       </section>
 
@@ -131,7 +165,7 @@ function Home() {
         </Link>
       </section>
     </MarketplacePage>
-  )
+  );
 }
 
-export default Home
+export default Home;

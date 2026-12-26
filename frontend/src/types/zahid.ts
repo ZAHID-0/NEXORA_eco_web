@@ -164,6 +164,52 @@ export interface ZahidUser {
   email: string;
   phone?: string | null;
   avatar_url?: string | null;
+  role?: 'shopper' | 'seller';
+}
+
+export interface BackendStore {
+  Id_stores: number;
+  name: string;
+  slug: string;
+  city: string;
+  description?: string | null;
+  logo_url?: string | null;
+  banner_url?: string | null;
+  theme_color?: string | null;
+  shipping_policy?: string | null;
+  return_policy?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  free_shipping_threshold?: number | string | null;
+  visit_count?: number;
+  created_at?: string;
+}
+
+export interface CreateStorePayload {
+  name: string;
+  slug: string;
+  city: string;
+  description?: string;
+  logo_url?: string;
+  banner_url?: string;
+  theme_color?: string;
+  shipping_policy?: string;
+  return_policy?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  free_shipping_threshold?: number;
+}
+
+export interface BackendOrder {
+  id: number;
+  user_id: number;
+  subtotal: number | string;
+  shipping_fee: number | string;
+  total: number | string;
+  country?: string | null;
+  status: string;
+  tracking_number?: string | null;
+  created_at?: string;
 }
 
 export interface ZahidAuthResponse {
