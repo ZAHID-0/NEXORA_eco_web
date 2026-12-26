@@ -5,6 +5,7 @@ namespace App\Services\Manal;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 class ImageSearchAiService
 {
@@ -34,17 +35,19 @@ class ImageSearchAiService
         array $categories = [],
         array $catalog = [],
         ?string $hintText = null,
+        ?string $imageName = null,
     ): array {
-        $provider = strtolower((string) config('services.image_search.provider', 'gemini'));
+        $apiKey = trim((string) config('services.image_search.openrouter.api_key', ''));
 
-        return match ($provider) {
-            'openai' => $this->analyzeWithOpenAi($base64Image, $mimeType, $categories, $catalog, $hintText),
-            'gemini' => $this->analyzeWithGemini($base64Image, $mimeType, $categories, $catalog, $hintText),
-            default => throw new RuntimeException(
-                "Unsupported IMAGE_SEARCH_AI_PROVIDER [{$provider}]. Use 'gemini' or 'openai'.",
-                503
-            ),
-        };
+        if ($apiKey !== '') {
+            try {
+                return $this->analyzeWithOpenRouter($base64Image, $mimeType, $categories, $catalog, $hintText);
+            } catch (Throwable) {
+                // Fall back to keyword matching if OpenRouter fails or times out, matching Zahid's assistant.
+            }
+        }
+
+        return $this->fallbackAnalysis($categories, $catalog, $hintText, $imageName, $apiKey !== '');
     }
 
     /**
@@ -223,79 +226,23 @@ class ImageSearchAiService
     }
 
     /**
-     * Call Google Gemini Vision API.
+     * Call OpenRouter Vision API (same provider/header pattern as Zahid's AI assistant).
      */
-    protected function analyzeWithGemini(
+    protected function analyzeWithOpenRouter(
         string $base64Image,
         string $mimeType,
         array $categories,
         array $catalog,
         ?string $hintText,
     ): array {
-        $apiKey = (string) config('services.image_search.gemini.api_key');
-        $model = (string) config('services.image_search.gemini.model', 'gemini-2.5-flash');
+        $apiKey = (string) config('services.image_search.openrouter.api_key');
+        $model = (string) config('services.image_search.openrouter.model', 'openrouter/free');
+        $referer = (string) config('services.image_search.openrouter.referer', 'http://localhost:8000');
         $timeout = max(5, (int) config('services.image_search.timeout', 30));
 
         if ($apiKey === '') {
             throw new RuntimeException(
-                'GEMINI_API_KEY is not configured in backend/.env. Add your Gemini API key to enable AI image search.',
-                503
-            );
-        }
-
-        $prompt = $this->buildPrompt($categories, $catalog, $hintText);
-        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-
-        /** @var Response $response */
-        $response = Http::timeout($timeout)
-            ->withHeaders(['Content-Type' => 'application/json'])
-            ->post("{$endpoint}?key={$apiKey}", [
-                'contents' => [
-                    [
-                        'parts' => [
-                            ['text' => $prompt],
-                            [
-                                'inline_data' => [
-                                    'mime_type' => $mimeType,
-                                    'data' => $base64Image,
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.2,
-                    'responseMimeType' => 'application/json',
-                ],
-            ]);
-
-        if (! $response->successful()) {
-            $detail = $response->json('error.message') ?? $response->body();
-            throw new RuntimeException("Gemini Vision API request failed: {$detail}", 502);
-        }
-
-        $text = (string) data_get($response->json(), 'candidates.0.content.parts.0.text', '');
-
-        return $this->parseAiJsonResponse($text, 'gemini', $model);
-    }
-
-    /**
-     * Call OpenAI Vision API.
-     */
-    protected function analyzeWithOpenAi(
-        string $base64Image,
-        string $mimeType,
-        array $categories,
-        array $catalog,
-        ?string $hintText,
-    ): array {
-        $apiKey = (string) config('services.image_search.openai.api_key');
-        $model = (string) config('services.image_search.openai.model', 'gpt-4o-mini');
-        $timeout = max(5, (int) config('services.image_search.timeout', 30));
-
-        if ($apiKey === '') {
-            throw new RuntimeException(
-                'OPENAI_API_KEY is not configured in backend/.env. Add your OpenAI API key to enable AI image search.',
+                'OPENROUTER_API_KEY is not configured in backend/.env.',
                 503
             );
         }
@@ -306,10 +253,13 @@ class ImageSearchAiService
         /** @var Response $response */
         $response = Http::timeout($timeout)
             ->withToken($apiKey)
-            ->post('https://api.openai.com/v1/chat/completions', [
+            ->withHeaders([
+                'HTTP-Referer' => $referer,
+                'X-Title' => 'Nexora Image Search',
+            ])
+            ->post('https://openrouter.ai/api/v1/chat/completions', [
                 'model' => $model,
                 'temperature' => 0.2,
-                'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [
                         'role' => 'user',
@@ -326,12 +276,81 @@ class ImageSearchAiService
 
         if (! $response->successful()) {
             $detail = $response->json('error.message') ?? $response->body();
-            throw new RuntimeException("OpenAI Vision API request failed: {$detail}", 502);
+            throw new RuntimeException("OpenRouter Vision API request failed: {$detail}", 502);
         }
 
         $text = (string) data_get($response->json(), 'choices.0.message.content', '');
 
-        return $this->parseAiJsonResponse($text, 'openai', $model);
+        return $this->parseAiJsonResponse($text, 'openrouter', $model);
+    }
+
+    /**
+     * Local keyword fallback when no AI API key is configured or the external API fails,
+     * mirroring Zahid's simple_match fallback pattern.
+     */
+    protected function fallbackAnalysis(
+        array $categories,
+        array $catalog,
+        ?string $hintText,
+        ?string $imageName = null,
+        bool $hadApiKey = false,
+    ): array {
+        $cleanedName = $imageName ? trim((string) preg_replace('/[-_]+/', ' ', $imageName)) : '';
+        $combined = trim(implode(' ', array_filter([$hintText, $cleanedName])));
+        $tokens = $this->tokenize($combined);
+
+        $matchedCategory = null;
+        foreach ($categories as $category) {
+            $catLower = mb_strtolower($category);
+            foreach ($tokens as $token) {
+                if (mb_strlen($token) >= 3 && (str_contains($catLower, $token) || str_contains($token, $catLower))) {
+                    $matchedCategory = $category;
+                    break 2;
+                }
+            }
+        }
+
+        $matchedIds = [];
+        foreach ($catalog as $product) {
+            if (! is_array($product) || empty($tokens)) {
+                continue;
+            }
+            $id = (string) ($product['id'] ?? $product['Id_products'] ?? $product['id_product'] ?? '');
+            $haystack = mb_strtolower(trim(
+                ($product['name'] ?? '').' '.($product['category'] ?? '').' '.($product['description'] ?? '')
+            ));
+            foreach ($tokens as $token) {
+                if (mb_strlen($token) >= 3 && str_contains($haystack, $token)) {
+                    if ($id !== '') {
+                        $matchedIds[] = $id;
+                    }
+                    break;
+                }
+            }
+        }
+
+        $queryText = $hintText ?: ($cleanedName !== '' ? $cleanedName : 'uploaded product');
+
+        $description = $hadApiKey
+            ? 'Matched locally using keywords (OpenRouter was busy or timed out).'
+            : 'Matched locally using keywords (no OPENROUTER_API_KEY configured in backend/.env).';
+
+        return [
+            'query_text' => mb_substr($queryText, 0, 255),
+            'description' => $description,
+            'category' => $matchedCategory,
+            'keywords' => array_slice($tokens, 0, 10),
+            'colors' => [],
+            'matched_product_ids' => array_values(array_unique($matchedIds)),
+            'provider' => 'fallback',
+            'model' => 'keyword-match',
+            'raw' => [
+                'mode' => 'fallback',
+                'note' => $hadApiKey
+                    ? 'OpenRouter request failed or timed out; fell back to keyword matching.'
+                    : 'Add OPENROUTER_API_KEY to backend/.env for AI vision matching.',
+            ],
+        ];
     }
 
     /**

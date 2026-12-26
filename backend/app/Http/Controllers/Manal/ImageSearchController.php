@@ -43,11 +43,13 @@ class ImageSearchController extends Controller
         $hintText = isset($validated['query_text']) ? trim($validated['query_text']) : null;
         $storedPath = null;
         $publicImageUrl = $validated['image_url'] ?? null;
+        $imageName = null;
 
         // 1. Prepare image bytes for AI vision analysis
         try {
             if ($request->hasFile('image')) {
                 $file = $request->file('image');
+                $imageName = pathinfo((string) $file->getClientOriginalName(), PATHINFO_FILENAME) ?: null;
                 $storedPath = $file->store('image-searches', 'public');
                 $publicImageUrl = Storage::disk('public')->url($storedPath);
 
@@ -57,6 +59,8 @@ class ImageSearchController extends Controller
                 }
                 $base64Image = base64_encode((string) file_get_contents($file->getRealPath()));
             } else {
+                $urlPath = (string) (parse_url((string) $validated['image_url'], PHP_URL_PATH) ?? '');
+                $imageName = pathinfo($urlPath, PATHINFO_FILENAME) ?: null;
                 $downloaded = $this->aiService->fetchImageFromUrl((string) $validated['image_url']);
                 $base64Image = $downloaded['base64'];
                 $mimeType = $downloaded['mime_type'];
@@ -92,6 +96,7 @@ class ImageSearchController extends Controller
                 $categories,
                 $catalog,
                 $hintText,
+                $imageName,
             );
 
             $matchedProducts = $this->aiService->matchProducts($catalog, $analysis, $hintText);
