@@ -3,7 +3,6 @@
 namespace App\Services\Zahid;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 use Throwable;
 
@@ -11,14 +10,58 @@ class AssistantService
 {
     public function reply(string $message, array $history = []): array
     {
-        $stores = $this->loadCatalog('stores');
-        $products = $this->loadCatalog('products');
+        $stores = DB::table('stores')
+            ->get(['Id_stores', 'name', 'city', 'description', 'logo_url', 'shipping_policy', 'visit_count'])
+            ->map(static fn ($row) => [
+                'id' => (string) $row->Id_stores,
+                'name' => $row->name,
+                'city' => $row->city,
+                'description' => $row->description ?? '',
+                'logo' => $row->logo_url ?? '',
+                'shipping' => $row->shipping_policy ?? '',
+                'visits' => (int) ($row->visit_count ?? 0),
+            ])
+            ->all();
+
+        $products = DB::table('products')
+            ->where('status', 'active')
+            ->get(['id', 'Id_stores', 'name', 'price', 'old_price', 'stock', 'image_url', 'label', 'description'])
+            ->map(static fn ($row) => [
+                'id' => (string) $row->id,
+                'storeId' => (string) $row->Id_stores,
+                'name' => $row->name,
+                'price' => (float) $row->price,
+                'oldPrice' => $row->old_price !== null ? (float) $row->old_price : null,
+                'stock' => (int) $row->stock,
+                'image' => $row->image_url ?? '',
+                'label' => $row->label,
+                'description' => $row->description ?? '',
+            ])
+            ->all();
+
+        // Send compact catalog (without image URLs/base64) to keep AI fast and cheap.
+        $aiStores = array_map(static fn ($s) => [
+            'id' => $s['id'],
+            'name' => $s['name'],
+            'city' => $s['city'],
+            'description' => $s['description'],
+        ], $stores);
+
+        $aiProducts = array_map(static fn ($p) => [
+            'id' => $p['id'],
+            'storeId' => $p['storeId'],
+            'name' => $p['name'],
+            'price' => $p['price'],
+            'stock' => $p['stock'],
+            'label' => $p['label'],
+            'description' => $p['description'],
+        ], $products);
 
         $payload = json_encode([
             'message' => $message,
             'history' => $history,
-            'stores' => $stores,
-            'products' => $products,
+            'stores' => $aiStores,
+            'products' => $aiProducts,
         ]);
 
         $script = app_path('Services/Zahid/ai_assistant.py');
@@ -54,36 +97,10 @@ class AssistantService
         ];
     }
 
-    private function loadCatalog(string $table): array
-    {
-        if (! Schema::hasTable($table)) {
-            return [];
-        }
-
-        $rows = [];
-        foreach (DB::table($table)->get() as $row) {
-            $data = (array) $row;
-            $id = (string) ($data['id'] ?? $data['Id_stores'] ?? $data['Id_products'] ?? '');
-            if ($id !== '') {
-                $data['id'] = $id;
-                $rows[$id] = $data;
-            }
-        }
-
-        return array_values($rows);
-    }
-
     private function attachDetails(array $result, array $stores, array $products): array
     {
-        $storeMap = [];
-        foreach ($stores as $store) {
-            $storeMap[(string) ($store['id'] ?? '')] = $store;
-        }
-
-        $productMap = [];
-        foreach ($products as $product) {
-            $productMap[(string) ($product['id'] ?? '')] = $product;
-        }
+        $storeMap = array_column($stores, null, 'id');
+        $productMap = array_column($products, null, 'id');
 
         $result['stores'] = collect($result['stores'] ?? [])
             ->map(static function ($item) use ($storeMap) {
@@ -95,10 +112,10 @@ class AssistantService
 
                 return [
                     'id' => $id,
-                    'name' => $store['name'] ?? '',
-                    'category' => $store['category'] ?? '',
-                    'city' => $store['city'] ?? '',
-                    'logo' => $store['logo'] ?? ($store['logo_url'] ?? ''),
+                    'name' => $store['name'],
+                    'category' => 'Independent store',
+                    'city' => $store['city'],
+                    'logo' => $store['logo'],
                     'reason' => $item['reason'] ?? '',
                 ];
             })
@@ -114,16 +131,14 @@ class AssistantService
                     return null;
                 }
 
-                $storeId = (string) ($product['storeId'] ?? ($product['store_id'] ?? ''));
-
                 return [
                     'id' => $id,
-                    'name' => $product['name'] ?? '',
-                    'price' => $product['price'] ?? 0,
-                    'oldPrice' => $product['oldPrice'] ?? ($product['old_price'] ?? null),
-                    'image' => $product['image'] ?? ($product['image_url'] ?? ''),
-                    'stock' => $product['stock'] ?? 0,
-                    'storeName' => $storeMap[$storeId]['name'] ?? '',
+                    'name' => $product['name'],
+                    'price' => $product['price'],
+                    'oldPrice' => $product['oldPrice'],
+                    'image' => $product['image'],
+                    'stock' => $product['stock'],
+                    'storeName' => $storeMap[$product['storeId']]['name'] ?? '',
                     'reason' => $item['reason'] ?? '',
                 ];
             })

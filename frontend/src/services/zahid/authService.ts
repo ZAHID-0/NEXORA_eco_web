@@ -1,14 +1,9 @@
 import type { ZahidAuthResponse, ZahidUser } from '../../types/zahid';
 import { apiRequest, clearAuthToken, getAuthToken, notifyAuthUpdated, setAuthToken, USER_KEY } from './api';
 
-export const DEMO_EMAILS = [
-  'data_demo_shopper@nexora.local',
-  'data_demo_seller@nexora.local',
-];
-
-export function isDemoUser(user: ZahidUser | null | undefined): boolean {
-  if (!user) return false;
-  return DEMO_EMAILS.includes(user.email.toLowerCase());
+export function isDemoUser(_user: ZahidUser | null | undefined): boolean {
+  void _user;
+  return false;
 }
 
 export function getStoredUser(): ZahidUser | null {

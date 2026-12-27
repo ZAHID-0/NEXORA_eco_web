@@ -38,6 +38,30 @@ export async function createBackendStore(payload: CreateStorePayload): Promise<S
   return mapBackendStoreToStore(data.store);
 }
 
+export async function fetchRawBackendStores(): Promise<(BackendStore & { seller?: { id: number; user_id: number } | null })[]> {
+  const data = await apiRequest<{
+    listOfStores?: (BackendStore & { seller?: { id: number; user_id: number } | null })[];
+  }>('/api/stores');
+  return data.listOfStores ?? [];
+}
+
+export async function updateBackendStore(
+  id: string | number,
+  payload: CreateStorePayload,
+): Promise<Store> {
+  const data = await apiRequest<{ store: BackendStore }>(`/api/stores/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return mapBackendStoreToStore(data.store);
+}
+
+export async function deleteBackendStore(id: string | number): Promise<void> {
+  await apiRequest<{ successMsg: string }>(`/api/stores/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export function slugifyStoreName(name: string): string {
   return name
     .toLowerCase()

@@ -18,15 +18,17 @@ export function RoleRoute({ allowed, children }: RoleRouteProps) {
     );
   }
 
-  // Seller interface is strictly for signed-in sellers.
+  // Require login or signup before entering the marketplace.
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
   if (allowed === 'seller') {
-    if (!user) return <Navigate to="/login" replace />;
     if (user.role !== 'seller') return <Navigate to="/" replace />;
     return <>{children}</>;
   }
 
-  // Shopper interface is for guests and shoppers; sellers stay in the seller interface.
-  if (user?.role === 'seller') {
+  if (user.role === 'seller') {
     return <Navigate to="/seller" replace />;
   }
 

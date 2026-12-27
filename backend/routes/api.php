@@ -13,8 +13,11 @@ use App\Http\Controllers\Oussama\StoreCategoryController;
 use App\Http\Controllers\Oussama\StoreFollowController;
 use App\Http\Controllers\Oussama\StoreOwnerController;
 use App\Http\Controllers\Zahid\AccountController;
+use App\Http\Controllers\Zahid\AddressController;
 use App\Http\Controllers\Zahid\AuthController;
+use App\Http\Controllers\Zahid\BagController;
 use App\Http\Controllers\Zahid\ConversationController;
+use App\Http\Controllers\Zahid\LikeController;
 use App\Http\Controllers\Zahid\MessageController;
 use App\Http\Controllers\Zahid\OrderController;
 
@@ -23,6 +26,9 @@ Route::post('/login', [AuthController::class, 'login']);
 
 Route::get('/stores', [StoreController::class, 'index'])->name('store.index');
 Route::get('/stores/{id}', [StoreController::class, 'show'])->name('store.show');
+Route::get('/products', [ProductController::class, 'index'])->name('product.index');
+Route::get('/stores/{store}/products', [ProductController::class, 'indexByStore'])->name('product.indexByStore');
+Route::get('/products/{product}', [ProductController::class, 'show'])->name('product.show');
 Route::get('/categories', [CategoryController::class, 'index'])->name('category.index');
 Route::get('/categories/{id}', [CategoryController::class, 'show'])->name('category.show');
 Route::get('/sellers', [SellerController::class, 'index'])->name('seller.index');
@@ -77,6 +83,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
     Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus']);
+
+    Route::get('/addresses', [AddressController::class, 'index']);
+    Route::post('/addresses', [AddressController::class, 'store']);
+    Route::put('/addresses/{id}', [AddressController::class, 'update']);
+    Route::delete('/addresses/{id}', [AddressController::class, 'destroy']);
+
+    Route::get('/bag', [BagController::class, 'index']);
+    Route::post('/bag', [BagController::class, 'store']);
+    Route::put('/bag/{id}', [BagController::class, 'update']);
+    Route::delete('/bag/{id}', [BagController::class, 'destroy']);
+    Route::delete('/bag', [BagController::class, 'clear']);
+
+    Route::get('/likes', [LikeController::class, 'index']);
+    Route::post('/likes/{product}/toggle', [LikeController::class, 'toggle']);
 
     Route::post('/conversation/open', [ConversationController::class, 'open']);
     Route::get('/conversation/messages', [MessageController::class, 'index']);

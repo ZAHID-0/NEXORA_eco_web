@@ -1,23 +1,23 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Camera, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-import { useImageSearch } from '../../../contexts/manal/imageSearchContext';
 import { CategoryPills, MarketplacePage, ProductGrid, StoreGrid } from '../../../components/zahid/common/ZahidCommon';
-import { fetchBackendStores } from '../../../services/zahid/storeService';
+import { fetchBackendProducts } from '../../../services/oussama/productService';
+import { fetchBackendStores } from '../../../services/manal/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
-import type { Store } from '../../../types/zahid';
+import type { Product, Store } from '../../../types/zahid';
 import heroBg from '../../../assets/backgrounds/hero-bg.webp';
 import sellerBg from '../../../assets/backgrounds/seller-cta-bg.webp';
 
 function Home() {
   const { products: demoProducts, stores: demoStores } = useDemoData();
-  const { openModal } = useImageSearch();
   const { isDemo } = useAuthUser();
   const navigate = useNavigate();
 
   const [backendStores, setBackendStores] = useState<Store[]>([]);
+  const [backendProducts, setBackendProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Everything');
 
@@ -25,19 +25,16 @@ function Home() {
     if (isDemo) return;
     let active = true;
     fetchBackendStores()
-      .then((rows) => {
-        if (active) setBackendStores(rows);
-      })
-      .catch(() => {
-        if (active) setBackendStores([]);
-      });
-    return () => {
-      active = false;
-    };
+      .then((rows) => { if (active) setBackendStores(rows); })
+      .catch(() => { if (active) setBackendStores([]); });
+    fetchBackendProducts()
+      .then((rows) => { if (active) setBackendProducts(rows); })
+      .catch(() => { if (active) setBackendProducts([]); });
+    return () => { active = false; };
   }, [isDemo]);
 
   const stores = isDemo ? demoStores : backendStores;
-  const products = isDemo ? demoProducts : [];
+  const products = isDemo ? demoProducts : backendProducts;
   const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category)))];
   const searchTerm = search.trim().toLowerCase();
 
@@ -69,7 +66,7 @@ function Home() {
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = search.trim();
-    if (query) navigate(`/stores?q=${encodeURIComponent(query)}`);
+    if (query) navigate(`/shop?q=${encodeURIComponent(query)}`);
   }
 
   return (
@@ -98,15 +95,6 @@ function Home() {
             <button type="submit" className="rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-dark">
               Search
             </button>
-            <button
-              type="button"
-              onClick={openModal}
-              aria-label="Search by image with AI"
-              title="Search by image with AI"
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary"
-            >
-              <Camera size={17} />
-            </button>
           </form>
         </div>
         <div
@@ -116,7 +104,7 @@ function Home() {
         />
       </div>
 
-      {isDemo && (
+      {categories.length > 1 && (
         <section>
           <h2 className="text-2xl font-bold text-gray-900">Browse your way</h2>
           <p className="mt-0.5 text-xs font-medium text-gray-500">A few good places to start.</p>
@@ -158,7 +146,7 @@ function Home() {
             <ProductGrid products={filteredProducts} />
           ) : (
             <p className="rounded-xl bg-white p-6 text-sm text-gray-500">
-              {isDemo ? 'No products match this search.' : 'Products will appear here once Oussama’s products backend is connected.'}
+              {isDemo ? 'No products match this search.' : 'No products have been added yet.'}
             </p>
           )}
         </div>

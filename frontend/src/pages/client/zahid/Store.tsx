@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import { CategoryPills, MarketplacePage, Pagination, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import { StoreLayout } from '../../../components/zahid/stores/ZahidStore';
-import { fetchBackendStore } from '../../../services/zahid/storeService';
+import { fetchBackendStoreProducts } from '../../../services/oussama/productService';
+import { fetchBackendStore } from '../../../services/manal/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
-import type { Store, StoreTab } from '../../../types/zahid';
+import type { Product, Store, StoreTab } from '../../../types/zahid';
 
 const tabs: StoreTab[] = ['Products', 'About', 'Shipping'];
 const productsPerPage = 8;
@@ -15,7 +16,11 @@ function StorePage() {
   const { isDemo } = useAuthUser();
   const { storeId } = useParams<{ storeId: string }>();
 
-  const [backendStoreState, setBackendStoreState] = useState<{ storeId: string; store: Store | null } | null>(null);
+  const [backendState, setBackendState] = useState<{
+    storeId: string;
+    store: Store | null;
+    products: Product[];
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<StoreTab>('Products');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -24,28 +29,24 @@ function StorePage() {
   useEffect(() => {
     if (isDemo || !storeId) return;
     let active = true;
-    fetchBackendStore(storeId)
-      .then((found) => {
-        if (active) setBackendStoreState({ storeId, store: found });
+    Promise.all([fetchBackendStore(storeId), fetchBackendStoreProducts(storeId)])
+      .then(([foundStore, foundProducts]) => {
+        if (active) setBackendState({ storeId, store: foundStore, products: foundProducts });
       })
       .catch(() => {
-        if (active) setBackendStoreState({ storeId, store: null });
+        if (active) setBackendState({ storeId, store: null, products: [] });
       });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [isDemo, storeId]);
 
-  const loadingStore = !isDemo && Boolean(storeId) && backendStoreState?.storeId !== storeId;
-  const backendStore = backendStoreState && backendStoreState.storeId === storeId ? backendStoreState.store : null;
-
+  const loadingStore = !isDemo && Boolean(storeId) && backendState?.storeId !== storeId;
   const store = isDemo
     ? (storeId ? demoStores.find((entry) => entry.id === storeId) : demoStores[0])
-    : backendStore;
+    : (backendState && backendState.storeId === storeId ? backendState.store : null);
 
   const storeProducts = isDemo
     ? demoProducts.filter((product) => product.storeId === store?.id)
-    : [];
+    : (backendState && backendState.storeId === storeId ? backendState.products : []);
 
   const categories = ['All', ...Array.from(new Set(storeProducts.map((product) => product.category)))];
 
@@ -114,7 +115,7 @@ function StorePage() {
 
       {activeTab === 'Products' && (
         <section>
-          {isDemo && (
+          {categories.length > 2 && (
             <CategoryPills
               categories={categories}
               selectedCategory={selectedCategory}
@@ -125,7 +126,7 @@ function StorePage() {
             <ProductGrid products={pageProducts} />
           ) : (
             <p className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-              {isDemo ? 'No products in this category.' : 'Products will appear here once Oussama’s products API is connected.'}
+              No products in this store yet.
             </p>
           )}
           {filteredProducts.length > productsPerPage && (

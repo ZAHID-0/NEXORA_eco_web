@@ -11,9 +11,7 @@ class Shopper extends Model
 
     public $timestamps = false;
 
-    protected $fillable = [
-        'user_id',
-    ];
+    protected $fillable = ['user_id',];
 
     public function user(): BelongsTo
     {

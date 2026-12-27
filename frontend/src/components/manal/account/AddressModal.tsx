@@ -7,16 +7,17 @@ import type { Address } from '../../../types/manal';
 
 // Props accepted by AddressModal
 interface AddressModalProps {
-  addressToEdit?: Address | null; // Existing address when previewing edit mode, or null when adding
+  addressToEdit?: Address | null; // Existing address when editing, or null when adding
   onClose: () => void; // Function to close the modal
+  onSave?: (data: Omit<Address, 'id'>) => Promise<void> | void; // Saves address to backend when provided
   onSubmitPreview?: () => void; // Optional callback after closing the UI-only form
 }
 
 // Preset label buttons shown at the top of the form
 const addressLabels = ['Home', 'Work', 'Studio', 'Other'];
 
-// Popup modal UI for adding or editing a shipping address (backend handles saving)
-function AddressModal({ addressToEdit, onClose, onSubmitPreview }: AddressModalProps) {
+// Popup modal UI for adding or editing a shipping address
+function AddressModal({ addressToEdit, onClose, onSave, onSubmitPreview }: AddressModalProps) {
   // Input states initialized from addressToEdit (or empty defaults for a new address)
   const [label, setLabel] = useState(addressToEdit?.label ?? 'Home');
   const [street, setStreet] = useState(addressToEdit?.street ?? '');
@@ -37,9 +38,14 @@ function AddressModal({ addressToEdit, onClose, onSubmitPreview }: AddressModalP
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  // Close the modal after submitting the UI form (no frontend CRUD)
-  function handleSubmit(event: FormEvent) {
+  // Save to backend if onSave is provided, otherwise run preview callback
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (onSave) {
+      await onSave({ label, street, city, postalCode, country, isDefault });
+      onClose();
+      return;
+    }
     onSubmitPreview?.();
     onClose();
   }

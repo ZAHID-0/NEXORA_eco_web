@@ -11,6 +11,42 @@ use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
+    public function index()
+    {
+        $products = Product::with(['variants', 'category', 'store'])
+            ->latest()
+            ->get();
+
+        return response()->json(['listOfProducts' => $products]);
+    }
+
+    public function indexByStore($store)
+    {
+        $selectedStore = Store::find($store);
+
+        if (!$selectedStore) {
+            return response()->json(['errorMsg' => 'Store not found'], 404);
+        }
+
+        $products = Product::with(['variants', 'category', 'store'])
+            ->where('Id_stores', $selectedStore->Id_stores)
+            ->latest()
+            ->get();
+
+        return response()->json(['listOfProducts' => $products]);
+    }
+
+    public function show($product)
+    {
+        $selectedProduct = Product::with(['variants', 'category', 'store'])->find($product);
+
+        if (!$selectedProduct) {
+            return response()->json(['errorMsg' => 'Product not found'], 404);
+        }
+
+        return response()->json(['selectedProduct' => $selectedProduct]);
+    }
+
     public function store(Request $request, $store)
     {
         $selectedStore = Store::find($store);

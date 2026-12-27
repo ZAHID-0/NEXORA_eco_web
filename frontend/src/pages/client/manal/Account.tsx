@@ -5,6 +5,12 @@ import AddressModal from '../../../components/manal/account/AddressModal';
 import AccountSidebar from '../../../components/manal/common/AccountSidebar';
 import Header from '../../../components/manal/common/Header';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
+import {
+  createAddress,
+  deleteAddress,
+  fetchAddresses,
+  updateAddress,
+} from '../../../services/oussama/addressService';
 import { updateMe } from '../../../services/zahid/authService';
 import { fetchBackendOrders } from '../../../services/zahid/orderService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
@@ -30,6 +36,7 @@ function Account() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [backendOrdersCount, setBackendOrdersCount] = useState(0);
+  const [backendAddresses, setBackendAddresses] = useState<Address[]>([]);
 
   useEffect(() => {
     if (!user || isDemo) return;
@@ -44,13 +51,18 @@ function Account() {
       .catch(() => {
         if (active) setBackendOrdersCount(0);
       });
-    return () => {
-      active = false;
-    };
+    fetchAddresses()
+      .then((rows) => {
+        if (active) setBackendAddresses(rows);
+      })
+      .catch(() => {
+        if (active) setBackendAddresses([]);
+      });
+    return () => { active = false; };
   }, [user, isDemo]);
 
   const demoUser = isDemo ? (users[0] ?? null) : null;
-  const addresses: Address[] = demoUser?.addresses ?? [];
+  const addresses: Address[] = isDemo ? (demoUser?.addresses ?? []) : backendAddresses;
   const activeOrdersCount = isDemo
     ? demoOrders.filter(
       (order) => order.userId === demoUser?.id && (order.status === 'in_transit' || order.status === 'processing'),
@@ -114,6 +126,51 @@ function Account() {
       setSaveError(error instanceof Error ? error.message : 'Could not update profile.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveAddress(data: Omit<Address, 'id'>) {
+    setAddressNotice('');
+    const payload = {
+      label: data.label,
+      street: data.street,
+      city: data.city,
+      postal_code: data.postalCode,
+      country: data.country,
+      is_default: data.isDefault,
+    };
+
+    try {
+      if (editingAddress) {
+        await updateAddress(editingAddress.id, payload);
+        setAddressNotice('Address updated.');
+      } else {
+        await createAddress(payload);
+        setAddressNotice('Address saved.');
+      }
+      setBackendAddresses(await fetchAddresses());
+    } catch (error) {
+      setAddressNotice(error instanceof Error ? error.message : 'Could not save address.');
+    }
+  }
+
+  async function handleSetDefault(id: string) {
+    setAddressNotice('');
+    try {
+      await updateAddress(id, { is_default: true });
+      setBackendAddresses(await fetchAddresses());
+    } catch (error) {
+      setAddressNotice(error instanceof Error ? error.message : 'Could not update default address.');
+    }
+  }
+
+  async function handleDeleteAddress(id: string) {
+    setAddressNotice('');
+    try {
+      await deleteAddress(id);
+      setBackendAddresses((current) => current.filter((item) => item.id !== id));
+    } catch (error) {
+      setAddressNotice(error instanceof Error ? error.message : 'Could not delete address.');
     }
   }
 
@@ -213,7 +270,7 @@ function Account() {
                     <div>
                       <h2 className="font-bold text-gray-900">Saved addresses</h2>
                       <p className="mt-0.5 text-xs text-gray-500">
-                        {isDemo ? 'Showing demo addresses.' : 'Address management will be added with Oussama’s addresses API.'}
+                        Addresses available during checkout.
                       </p>
                     </div>
                     <button
@@ -277,9 +334,21 @@ function Account() {
                             >
                               <Pencil size={11} /> Edit
                             </button>
+                            {!address.isDefault && !isDemo && (
+                              <button
+                                type="button"
+                                onClick={() => void handleSetDefault(address.id)}
+                                className="cursor-pointer text-primary hover:underline"
+                              >
+                                Set default
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => setAddressNotice('Address backend API is pending (Oussama).')}
+                              onClick={() => {
+                                if (isDemo) setAddressNotice('Demo addresses are read-only.');
+                                else void handleDeleteAddress(address.id);
+                              }}
                               className="ml-auto inline-flex cursor-pointer items-center gap-1 text-gray-400 hover:text-rose-600"
                             >
                               <Trash2 size={11} /> Delete
@@ -320,7 +389,8 @@ function Account() {
           key={editingAddress?.id ?? 'new'}
           addressToEdit={editingAddress}
           onClose={() => setModalOpen(false)}
-          onSubmitPreview={() => setAddressNotice('Address backend API is pending (Oussama).')}
+          onSave={isDemo ? undefined : handleSaveAddress}
+          onSubmitPreview={isDemo ? () => setAddressNotice('Demo addresses are read-only.') : undefined}
         />
       )}
     </div>
