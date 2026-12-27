@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'image_search' => [
+        'timeout' => (int) env('IMAGE_SEARCH_AI_TIMEOUT', 30),
+        'max_results' => (int) env('IMAGE_SEARCH_MAX_RESULTS', 24),
+        'openrouter' => [
+            'api_key' => env('OPENROUTER_API_KEY'),
+            'model' => env('OPENROUTER_IMAGE_MODEL', env('OPENROUTER_MODEL', 'openrouter/free')),
+            'referer' => env('APP_URL', 'http://localhost:8000'),
+        ],
+    ],
+
 ];

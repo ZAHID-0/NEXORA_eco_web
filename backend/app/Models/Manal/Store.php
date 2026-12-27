@@ -4,6 +4,7 @@ namespace App\Models\Manal;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Store extends Model
 {
@@ -14,6 +15,7 @@ class Store extends Model
     protected $primaryKey = 'Id_stores';
 
     protected $fillable = [
+        'seller_id',
         'name',
         'slug',
         'city',
@@ -28,4 +30,17 @@ class Store extends Model
         'free_shipping_threshold',
         'visit_count',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'free_shipping_threshold' => 'decimal:2',
+            'visit_count' => 'integer',
+        ];
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(Seller::class, 'seller_id');
+    }
 }

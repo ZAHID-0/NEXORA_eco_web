@@ -17,11 +17,31 @@ class ImageSearch extends Model
 
     protected $fillable = [
         'image_url',
+        'image_path',
         'query_text',
+        'ai_description',
+        'ai_category',
+        'ai_keywords',
+        'ai_colors',
+        'ai_provider',
+        'ai_response',
         'status',
         'results_count',
+        'matched_product_ids',
+        'error_message',
         'Id_USER',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'ai_keywords' => 'array',
+            'ai_colors' => 'array',
+            'ai_response' => 'array',
+            'matched_product_ids' => 'array',
+            'results_count' => 'integer',
+        ];
+    }
 
     public function user()
     {

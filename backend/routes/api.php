@@ -2,10 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 
-use App\Http\Controllers\Manal\CatalogProductController;
 use App\Http\Controllers\Manal\CategoryController;
 use App\Http\Controllers\Manal\ImageSearchController;
 use App\Http\Controllers\Manal\ReviewController;
+use App\Http\Controllers\Manal\SellerController;
 use App\Http\Controllers\Manal\StoreController;
 use App\Http\Controllers\Oussama\ProductController;
 use App\Http\Controllers\Oussama\ProductLikeController;
@@ -25,10 +25,13 @@ Route::get('/stores', [StoreController::class, 'index'])->name('store.index');
 Route::get('/stores/{id}', [StoreController::class, 'show'])->name('store.show');
 Route::get('/categories', [CategoryController::class, 'index'])->name('category.index');
 Route::get('/categories/{id}', [CategoryController::class, 'show'])->name('category.show');
-Route::get('/stores/{id}/products', [CatalogProductController::class, 'indexByStore'])->name('product.indexByStore');
-Route::get('/products/{id}', [CatalogProductController::class, 'show'])->name('product.show');
+Route::get('/sellers', [SellerController::class, 'index'])->name('seller.index');
+Route::get('/sellers/{id}', [SellerController::class, 'show'])->name('seller.show');
 
-Route::get('/products/{product}/reviews', [ReviewController::class, 'index']);
+Route::get('/products/{product}/reviews', [ReviewController::class, 'index'])->name('review.index');
+
+// Public AI image search (links Id_USER when a Sanctum Bearer token is supplied)
+Route::post('/image-search', [ImageSearchController::class, 'search'])->name('imageSearch.search');
 
 // middleware because the user should be verified to have accesss
 Route::middleware('auth:sanctum')->group(function () {
@@ -36,7 +39,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
 
-    Route::post('/image-search', [ImageSearchController::class, 'search'])->name('imageSearch.search');
+    Route::get('/image-search/history', [ImageSearchController::class, 'history'])->name('imageSearch.history');
+    Route::delete('/image-search/{id}', [ImageSearchController::class, 'destroy'])->name('imageSearch.destroy');
 
     Route::post('/stores', [StoreController::class, 'store'])->name('store.store');
     Route::put('/stores/{id}', [StoreController::class, 'update'])->name('store.update');
@@ -45,6 +49,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/categories', [CategoryController::class, 'store'])->name('category.store');
     Route::put('/categories/{id}', [CategoryController::class, 'update'])->name('category.update');
     Route::delete('/categories/{id}', [CategoryController::class, 'destroy'])->name('category.destroy');
+
+    Route::post('/sellers', [SellerController::class, 'store'])->name('seller.store');
+    Route::put('/sellers/{id}', [SellerController::class, 'update'])->name('seller.update');
+    Route::delete('/sellers/{id}', [SellerController::class, 'destroy'])->name('seller.destroy');
 
     Route::post('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'store']);
     Route::delete('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'destroy']);
@@ -61,9 +69,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/products/{product}/like', [ProductLikeController::class, 'store']);
     Route::delete('/products/{product}/like', [ProductLikeController::class, 'destroy']);
 
-    Route::post('/products/{product}/reviews', [ReviewController::class, 'store']);
-    Route::put('/reviews/{review}', [ReviewController::class, 'update']);
-    Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
+    Route::post('/products/{product}/reviews', [ReviewController::class, 'store'])->name('review.store');
+    Route::put('/reviews/{review}', [ReviewController::class, 'update'])->name('review.update');
+    Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('review.destroy');
 
     Route::get('/orders', [OrderController::class, 'index']);
     Route::post('/orders', [OrderController::class, 'store']);
