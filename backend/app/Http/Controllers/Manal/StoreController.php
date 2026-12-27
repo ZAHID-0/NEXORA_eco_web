@@ -10,14 +10,14 @@ class StoreController extends Controller
 {
     public function index()
     {
-        $listOfStores = Store::all();
+        $listOfStores = Store::with('seller.user')->get();
         return response()->json(compact('listOfStores'));
     }
 
     public function show(Request $request)
     {
         $idStore = $request->id;
-        $selectedStore = Store::find($idStore);
+        $selectedStore = Store::with('seller.user')->find($idStore);
 
         if (!$selectedStore) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
@@ -29,6 +29,7 @@ class StoreController extends Controller
     public function store(Request $request)
     {
         $request->validate([
+            'seller_id' => 'nullable|integer|exists:sellers,id',
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:stores,slug',
             'city' => 'required|string|max:255',
@@ -37,6 +38,7 @@ class StoreController extends Controller
         ]);
 
         $store = new Store;
+        $store->seller_id = $request->input('seller_id') ?? $request->user()?->seller?->id;
         $store->name = $request->input('name');
         $store->slug = $request->input('slug');
         $store->city = $request->input('city');
@@ -63,6 +65,7 @@ class StoreController extends Controller
         }
 
         $request->validate([
+            'seller_id' => 'nullable|integer|exists:sellers,id',
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:stores,slug,' . $id . ',Id_stores',
             'city' => 'required|string|max:255',
@@ -70,6 +73,9 @@ class StoreController extends Controller
             'free_shipping_threshold' => 'nullable|numeric|min:0',
         ]);
 
+        if ($request->has('seller_id')) {
+            $store->seller_id = $request->input('seller_id');
+        }
         $store->name = $request->input('name');
         $store->slug = $request->input('slug');
         $store->city = $request->input('city');

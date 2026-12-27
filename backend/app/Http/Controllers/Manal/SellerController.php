@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Manal;
+
+use App\Http\Controllers\Controller;
+use App\Models\Manal\Seller;
+use Illuminate\Http\Request;
+
+class SellerController extends Controller
+{
+    public function index()
+    {
+        $listOfSellers = Seller::with(['user', 'stores'])->get();
+
+        return response()->json(compact('listOfSellers'));
+    }
+
+    public function show(Request $request)
+    {
+        $idSeller = $request->id;
+        $selectedSeller = Seller::with(['user', 'stores'])->find($idSeller);
+
+        if (! $selectedSeller) {
+            return response()->json(['errorMsg' => 'Seller not found'], 404);
+        }
+
+        return response()->json(compact('selectedSeller'));
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id|unique:sellers,user_id',
+        ]);
+
+        $seller = new Seller;
+        $seller->user_id = $request->input('user_id');
+        $seller->save();
+
+        return response()->json([
+            'successMsg' => 'Seller created successfully',
+            'seller' => $seller->load(['user', 'stores']),
+        ], 201);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $seller = Seller::find($id);
+
+        if (! $seller) {
+            return response()->json(['errorMsg' => 'Seller not found'], 404);
+        }
+
+        $request->validate([
+            'user_id' => 'required|integer|exists:users,id|unique:sellers,user_id,' . $id,
+        ]);
+
+        $seller->user_id = $request->input('user_id');
+        $seller->save();
+
+        return response()->json([
+            'successMsg' => 'Seller updated successfully',
+            'seller' => $seller->load(['user', 'stores']),
+        ]);
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $seller = Seller::find($id);
+
+        if (! $seller) {
+            return response()->json(['errorMsg' => 'Seller not found'], 404);
+        }
+
+        $seller->delete();
+
+        return response()->json(['successMsg' => 'Seller deleted successfully']);
+    }
+}

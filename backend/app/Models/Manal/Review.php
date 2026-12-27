@@ -21,6 +21,13 @@ class Review extends Model
         'Id_USER',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'rating' => 'integer',
+        ];
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class, 'Id_USER');

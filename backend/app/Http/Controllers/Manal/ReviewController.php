@@ -16,6 +16,11 @@ class ReviewController extends Controller
 
     public function store(Request $request, $product)
     {
+        $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'comment' => 'nullable|string|max:2000',
+        ]);
+
         $review = new Review;
         $review->rating = $request->input('rating');
         $review->comment = $request->input('comment');
@@ -37,6 +42,11 @@ class ReviewController extends Controller
         if ($review->Id_USER !== $request->user()->id) {
             return response()->json(['errorMsg' => 'Unauthorized'], 403);
         }
+
+        $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'comment' => 'nullable|string|max:2000',
+        ]);
 
         $review->rating = $request->input('rating');
         $review->comment = $request->input('comment');
