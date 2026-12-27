@@ -1,31 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, Filter, Sparkles, X } from 'lucide-react';
+import { Filter } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-import { useImageSearch } from '../../../contexts/manal/imageSearchContext';
 import { CategoryPills, MarketplacePage, Pagination, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
-import type { ProductSortOption } from '../../../types/zahid';
+import { fetchBackendProducts } from '../../../services/oussama/productService';
+import { fetchBackendStores } from '../../../services/manal/storeService';
+import { useAuthUser } from '../../../services/zahid/useAuthUser';
+import type { Product, ProductSortOption, Store } from '../../../types/zahid';
 
 const sortOptions: ProductSortOption[] = ['recommended', 'price-asc', 'price-desc', 'newest'];
 const productsPerPage = 9;
 
 function Shop() {
-  const { products, stores } = useDemoData();
-  const { result: aiSearchResult, openModal: openImageSearchModal, clearResult: clearAiSearchResult } = useImageSearch();
+  const { products: demoProducts, stores: demoStores } = useDemoData();
+  const { isDemo } = useAuthUser();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isAiImageMode = searchParams.get('mode') === 'ai-image' && aiSearchResult !== null;
-  const sourceProducts = isAiImageMode ? aiSearchResult.products : products;
-  const categories = ['All products', ...Array.from(new Set(sourceProducts.map((product) => product.category)))];
+
+  const [backendProducts, setBackendProducts] = useState<Product[]>([]);
+  const [backendStores, setBackendStores] = useState<Store[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let active = true;
+    Promise.all([fetchBackendProducts(), fetchBackendStores()])
+      .then(([prods, st]) => {
+        if (!active) return;
+        setBackendProducts(prods);
+        setBackendStores(st);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBackendProducts([]);
+        setBackendStores([]);
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => { active = false; };
+  }, [isDemo]);
+
+  const products = isDemo ? demoProducts : backendProducts;
+  const stores = isDemo ? demoStores : backendStores;
+  const isLoading = !isDemo && !loaded;
+
+  const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category)))];
   const requestedCategory = searchParams.get('category');
   const selectedCategory = categories.find((category) => (
     category.toLowerCase() === requestedCategory?.toLowerCase()
   )) ?? 'All products';
   const searchTerm = (searchParams.get('q') ?? '').trim().toLowerCase();
-  const [maxPrice, setMaxPrice] = useState(200);
+  const [maxPrice, setMaxPrice] = useState(500);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState<ProductSortOption>('recommended');
-  const filterKey = `${searchTerm}|${selectedCategory}|${isAiImageMode ? aiSearchResult.searchedAt : ''}`;
+  const filterKey = `${searchTerm}|${selectedCategory}`;
   const [pagination, setPagination] = useState({ filterKey: '', page: 1 });
   const page = pagination.filterKey === filterKey ? pagination.page : 1;
 
@@ -51,7 +80,7 @@ function Shop() {
   }
 
   function clearFilters() {
-    setMaxPrice(200);
+    setMaxPrice(500);
     setSelectedStores([]);
     setInStockOnly(false);
     setSortBy('recommended');
@@ -59,17 +88,7 @@ function Shop() {
     setSearchParams({});
   }
 
-  function clearAiImageSearch() {
-    clearAiSearchResult();
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete('mode');
-      return next;
-    });
-    setPage(1);
-  }
-
-  const visibleProducts = sourceProducts
+  const visibleProducts = products
     .filter((product) => {
       const store = stores.find((entry) => entry.id === product.storeId);
       const storeName = store?.name ?? '';
@@ -102,7 +121,9 @@ function Shop() {
       <p className="my-4 text-sm text-gray-500">Home / <span className="font-semibold text-gray-800">Shop all</span></p>
 
       <header className="my-4">
-        <p className="text-xs font-semibold tracking-widest text-primary">THE NEXORA EDIT</p>
+        <p className="text-xs font-semibold tracking-widest text-primary">
+          THE NEXORA EDIT{isDemo ? ' · DEMO DATA' : ''}
+        </p>
         <h1 className="my-1 text-4xl font-bold text-gray-800">Good things, all in one place.</h1>
         <p className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-gray-500">
           <span>Discover thoughtful products from independent stores and makers.</span>
@@ -110,57 +131,13 @@ function Shop() {
         </p>
       </header>
 
-      {isAiImageMode && (
-        <div className="my-4 flex flex-wrap items-center gap-4 rounded-xl border border-primary/20 bg-primary-light/40 p-4">
-          {aiSearchResult.previewUrl && (
-            <img
-              src={aiSearchResult.previewUrl}
-              alt="Searched image preview"
-              className="h-16 w-16 shrink-0 rounded-lg border border-gray-200 bg-white object-cover"
-            />
-          )}
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="flex items-center gap-1.5 text-xs font-bold text-primary">
-              <Sparkles size={14} /> AI image search results ({aiSearchResult.resultsCount})
-            </p>
-            <p className="text-sm font-medium text-gray-800">{aiSearchResult.aiAnalysis.description}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {aiSearchResult.aiAnalysis.category && (
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-gray-700">
-                  {aiSearchResult.aiAnalysis.category}
-                </span>
-              )}
-              {aiSearchResult.aiAnalysis.keywords.slice(0, 6).map((keyword) => (
-                <span key={keyword} className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-gray-600">
-                  {keyword}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openImageSearchModal}
-              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-primary hover:text-primary"
-            >
-              <Camera size={14} /> New image
-            </button>
-            <button
-              type="button"
-              onClick={clearAiImageSearch}
-              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-500 hover:bg-white hover:text-rose-600"
-            >
-              <X size={14} /> Clear
-            </button>
-          </div>
-        </div>
+      {categories.length > 1 && (
+        <CategoryPills
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelect={selectCategory}
+        />
       )}
-
-      <CategoryPills
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onSelect={selectCategory}
-      />
 
       <div className="my-6 flex items-start gap-6">
         <aside className="hidden w-60 shrink-0 space-y-5 rounded-xl border border-gray-200 bg-white p-5 md:block">
@@ -177,7 +154,7 @@ function Shop() {
             <input
               type="range"
               min={0}
-              max={200}
+              max={500}
               value={maxPrice}
               aria-label="Maximum price"
               onChange={(event) => { setMaxPrice(Number(event.target.value)); setPage(1); }}
@@ -185,22 +162,24 @@ function Shop() {
             />
           </section>
 
-          <fieldset className="space-y-2.5 border-b border-gray-100 pb-4">
-            <legend className="mb-2 text-xs font-bold text-gray-800">Store</legend>
-            <div className="space-y-2">
-              {stores.slice(0, 4).map((store) => (
-                <label key={store.id} className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-600">
-                  <input
-                    type="checkbox"
-                    checked={selectedStores.includes(store.id)}
-                    onChange={() => toggleStore(store.id)}
-                    className="rounded border-gray-300 accent-primary"
-                  />
-                  <span>{store.name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          {stores.length > 0 && (
+            <fieldset className="space-y-2.5 border-b border-gray-100 pb-4">
+              <legend className="mb-2 text-xs font-bold text-gray-800">Store</legend>
+              <div className="space-y-2">
+                {stores.slice(0, 6).map((store) => (
+                  <label key={store.id} className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-600">
+                    <input
+                      type="checkbox"
+                      checked={selectedStores.includes(store.id)}
+                      onChange={() => toggleStore(store.id)}
+                      className="rounded border-gray-300 accent-primary"
+                    />
+                    <span>{store.name}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           <label className="flex cursor-pointer items-center justify-between text-xs font-bold text-gray-800">
             In stock only
@@ -237,14 +216,24 @@ function Shop() {
             </label>
           </div>
 
-          {pageProducts.length > 0
-            ? <ProductGrid products={pageProducts} columns={3} />
-            : (
-              <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-10 text-center">
-                <p className="text-sm font-bold text-gray-800">No products match your filters.</p>
-                <button type="button" onClick={clearFilters} className="cursor-pointer text-xs font-semibold text-primary hover:underline">Reset filters</button>
-              </div>
-            )}
+          {isLoading ? (
+            <p className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500">
+              Loading products...
+            </p>
+          ) : pageProducts.length > 0 ? (
+            <ProductGrid products={pageProducts} columns={3} />
+          ) : (
+            <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-10 text-center">
+              <p className="text-sm font-bold text-gray-800">
+                {products.length === 0 ? 'No products have been added yet.' : 'No products match your filters.'}
+              </p>
+              {products.length > 0 && (
+                <button type="button" onClick={clearFilters} className="cursor-pointer text-xs font-semibold text-primary hover:underline">
+                  Reset filters
+                </button>
+              )}
+            </div>
+          )}
 
           {visibleProducts.length > productsPerPage && (
             <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setPage} />

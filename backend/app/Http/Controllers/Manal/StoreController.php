@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manal;
 use App\Http\Controllers\Controller;
 use App\Models\Manal\Store;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StoreController extends Controller
 {
@@ -53,7 +54,15 @@ class StoreController extends Controller
         $store->free_shipping_threshold = $request->input('free_shipping_threshold');
 
         $store->save();
-        return response()->json(['successMsg' => 'Store created successfully', 'store' => $store], 201);
+
+        if ($request->user()) {
+            DB::table('store_owners')->updateOrInsert(
+                ['Id_stores' => $store->Id_stores, 'user_id' => $request->user()->id],
+                ['created_at' => now()]
+            );
+        }
+
+        return response()->json(['successMsg' => 'Store created successfully', 'store' => $store->load('seller.user')], 201);
     }
 
     public function update(Request $request, $id)

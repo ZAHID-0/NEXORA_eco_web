@@ -2,19 +2,21 @@ import {
   BarChart3,
   CheckCircle2,
   LayoutDashboard,
+  LogOut,
   Package,
   PlusCircle,
   RotateCcw,
   Settings,
-  Store,
   Users,
 } from 'lucide-react';
-import { useInRouterContext, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import logoMark from '../../assets/logo/logo-mark.svg';
 import avatarPlaceholder from '../../assets/placeholders/avatar.svg';
 import storeLogoPlaceholder from '../../assets/placeholders/store-logo.svg';
 import Footer from '../../layouts/Footer';
 import { useSeller } from '../../contexts/oussama/sellerStore';
+import { logoutUser } from '../../services/zahid/authService';
+import { useAuthUser } from '../../services/zahid/useAuthUser';
 import type { SellerLayoutProps, SellerNavItem, SellerPage } from '../../types/oussama';
 import './seller.css';
 
@@ -27,23 +29,9 @@ const navItems: SellerNavItem[] = [
   { id: 'settings', label: 'Store Settings', icon: <Settings size={16} /> },
 ];
 
-function ViewStoreButton() {
-  const navigate = useNavigate();
-  const { store } = useSeller();
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(`/store/${store.id}`)}
-      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:border-primary hover:text-primary cursor-pointer"
-    >
-      <Store size={14} />
-      <span>View Storefront</span>
-    </button>
-  );
-}
-
 function SellerLayout({ currentPage, children }: SellerLayoutProps) {
-  const inRouter = useInRouterContext();
+  const navigate = useNavigate();
+  const { user, isDemo } = useAuthUser();
   const {
     store,
     goToPage,
@@ -58,6 +46,11 @@ function SellerLayout({ currentPage, children }: SellerLayoutProps) {
     }
     goToPage(page);
   };
+
+  async function handleSignOut() {
+    await logoutUser();
+    navigate('/login');
+  }
 
   return (
     <div className="seller-shell">
@@ -77,13 +70,13 @@ function SellerLayout({ currentPage, children }: SellerLayoutProps) {
               </button>
 
               <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-light text-primary">
-                Seller Hub
+                Seller Hub{isDemo ? ' · Demo' : ''}
               </span>
 
               <div className="hidden md:flex items-center gap-2 pl-3 ml-1 border-l border-gray-200 min-w-0">
                 <img
-                  src={store.logo}
-                  alt={store.name}
+                  src={store.logo || storeLogoPlaceholder}
+                  alt={store.name || 'Store'}
                   className="w-7 h-7 rounded-lg object-cover border border-gray-200 shrink-0"
                   onError={(e) => {
                     e.currentTarget.src = storeLogoPlaceholder;
@@ -91,27 +84,27 @@ function SellerLayout({ currentPage, children }: SellerLayoutProps) {
                 />
                 <div className="truncate text-left">
                   <p className="text-xs font-bold text-gray-900 truncate">
-                    {store.name}
+                    {store.name || 'No store yet'}
                   </p>
                   <p className="text-[0.7rem] text-gray-500 truncate">
-                    {store.category} · {store.city}
+                    {store.name ? `${store.category} · ${store.city}` : user?.name ?? ''}
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              {inRouter && <ViewStoreButton />}
-
-              <button
-                type="button"
-                onClick={resetDemoData}
-                title="Restore sample store data"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:border-gray-300 hover:text-gray-900 cursor-pointer"
-              >
-                <RotateCcw size={13} />
-                <span>Reset Demo</span>
-              </button>
+              {isDemo && (
+                <button
+                  type="button"
+                  onClick={resetDemoData}
+                  title="Restore sample store data"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:border-gray-300 hover:text-gray-900 cursor-pointer"
+                >
+                  <RotateCcw size={13} />
+                  <span>Reset Demo</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -120,6 +113,16 @@ function SellerLayout({ currentPage, children }: SellerLayoutProps) {
               >
                 <PlusCircle size={14} />
                 <span>Add Product</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                title="Sign out"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+              >
+                <LogOut size={13} />
+                <span>Sign out</span>
               </button>
 
               <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 shrink-0">

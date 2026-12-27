@@ -1,13 +1,44 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   CartLine,
   MarketplaceContextValue,
   MarketplaceProviderProps,
   ProductRatingDisplay,
 } from '../../types/zahid';
+import {
+  addBagItem,
+  fetchBagItems,
+  removeBagItem,
+  updateBagItem,
+} from '../../services/zahid/bagService';
+import { fetchLikedProductIds, toggleBackendProductLike } from '../../services/oussama/likeService';
+import { useAuthUser } from '../../services/zahid/useAuthUser';
 import { MarketplaceContext } from './marketplaceContext';
 
 const PRODUCT_RATINGS_STORAGE_KEY = 'nexora-product-ratings';
+const CART_STORAGE_KEY = 'nexora-cart-items';
+const SAVED_STORAGE_KEY = 'nexora-saved-items';
+const FAVORITES_STORAGE_KEY = 'nexora-favorite-ids';
+const FOLLOWS_STORAGE_KEY = 'nexora-follow-ids';
+
+function loadJsonArray<T>(key: string): T[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveJson(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
 
 function loadProductRatings(): { ratings: Record<string, number>; error: string | null } {
   try {
@@ -35,17 +66,66 @@ function loadProductRatings(): { ratings: Record<string, number>; error: string 
 }
 
 function sameCartLine(item: CartLine, productId: string, variant?: string) {
-  return item.productId === productId && item.variant === variant;
+  return item.productId === productId && (item.variant ?? '') === (variant ?? '');
+}
+
+function lineKey(productId: string, variant?: string): string {
+  return `${productId}::${variant ?? ''}`;
 }
 
 export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
-  const [favoriteProductIds, setFavoriteProductIds] = useState<string[]>([]);
-  const [followedStoreIds, setFollowedStoreIds] = useState<string[]>([]);
-  const [cartItems, setCartItems] = useState<CartLine[]>([]);
-  const [savedItems, setSavedItems] = useState<CartLine[]>([]);
+  const { user, isDemo } = useAuthUser();
+  const isRealShopper = Boolean(user && !isDemo && user.role === 'shopper');
+
+  const [favoriteProductIds, setFavoriteProductIds] = useState<string[]>(() => loadJsonArray<string>(FAVORITES_STORAGE_KEY));
+  const [followedStoreIds, setFollowedStoreIds] = useState<string[]>(() => loadJsonArray<string>(FOLLOWS_STORAGE_KEY));
+  const [cartItems, setCartItems] = useState<CartLine[]>(() => loadJsonArray<CartLine>(CART_STORAGE_KEY));
+  const [savedItems, setSavedItems] = useState<CartLine[]>(() => loadJsonArray<CartLine>(SAVED_STORAGE_KEY));
   const [initialRatings] = useState(loadProductRatings);
   const [ratingsByProductId, setRatingsByProductId] = useState(initialRatings.ratings);
   const [ratingError, setRatingError] = useState<string | null>(initialRatings.error);
+  const bagIdMapRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => { saveJson(CART_STORAGE_KEY, cartItems); }, [cartItems]);
+  useEffect(() => { saveJson(SAVED_STORAGE_KEY, savedItems); }, [savedItems]);
+  useEffect(() => { saveJson(FAVORITES_STORAGE_KEY, favoriteProductIds); }, [favoriteProductIds]);
+  useEffect(() => { saveJson(FOLLOWS_STORAGE_KEY, followedStoreIds); }, [followedStoreIds]);
+
+  // Sync liked products & bag items from MySQL for signed-in real shoppers.
+  useEffect(() => {
+    if (!isRealShopper) return;
+    let active = true;
+
+    fetchLikedProductIds()
+      .then((ids) => {
+        if (active) setFavoriteProductIds(ids);
+      })
+      .catch(() => {
+        // Keep local likes if backend is unreachable.
+      });
+
+    fetchBagItems()
+      .then((items) => {
+        if (!active) return;
+        const map = new Map<string, number>();
+        const lines: CartLine[] = items.map((item) => {
+          const variant = item.variant ?? undefined;
+          map.set(lineKey(String(item.product_id), variant), item.id);
+          return {
+            productId: String(item.product_id),
+            quantity: item.quantity,
+            variant,
+          };
+        });
+        bagIdMapRef.current = map;
+        setCartItems(lines);
+      })
+      .catch(() => {
+        // Keep local bag if backend is unreachable.
+      });
+
+    return () => { active = false; };
+  }, [isRealShopper]);
 
   function rateProduct(productId: string, rating: number) {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) return false;
@@ -89,15 +169,19 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
       setSavedItems((current) => current.some((item) => item.productId === productId)
         ? current
         : [...current, { productId, quantity: 1 }]);
+    } else if (isFavorite) {
+      setSavedItems((current) => current.filter((item) => item.productId !== productId));
     }
-    // TODO: Call the favorites service when the backend is connected.
+
+    if (isRealShopper) {
+      void toggleBackendProductLike(productId).catch(() => {});
+    }
   }
 
   function toggleFollow(storeId: string) {
     setFollowedStoreIds((current) => current.includes(storeId)
       ? current.filter((id) => id !== storeId)
       : [...current, storeId]);
-    // TODO: Call the store follow service when the backend is connected.
   }
 
   function addToCart(productId: string, quantity = 1, variant?: string) {
@@ -110,30 +194,49 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
         : item);
     });
     setSavedItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-    // TODO: Call the cart service when the backend is connected.
+
+    if (isRealShopper && !Number.isNaN(Number(productId))) {
+      void addBagItem(productId, quantity, variant)
+        .then((saved) => {
+          bagIdMapRef.current.set(lineKey(productId, variant), saved.id);
+        })
+        .catch(() => {});
+    }
   }
 
   function updateCartQuantity(productId: string, quantity: number, variant?: string) {
+    const safeQty = Math.max(1, quantity);
     setCartItems((current) => current.map((item) => sameCartLine(item, productId, variant)
-      ? { ...item, quantity: Math.max(1, quantity) }
+      ? { ...item, quantity: safeQty }
       : item));
-    // TODO: Call the cart service when the backend is connected.
+
+    if (isRealShopper) {
+      const bagId = bagIdMapRef.current.get(lineKey(productId, variant));
+      if (bagId) void updateBagItem(bagId, safeQty).catch(() => {});
+    }
   }
 
   function removeFromCart(productId: string, variant?: string) {
     setCartItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-    // TODO: Call the cart service when the backend is connected.
+
+    if (isRealShopper) {
+      const key = lineKey(productId, variant);
+      const bagId = bagIdMapRef.current.get(key);
+      if (bagId) {
+        bagIdMapRef.current.delete(key);
+        void removeBagItem(bagId).catch(() => {});
+      }
+    }
   }
 
   function saveForLater(productId: string, variant?: string) {
     const itemToSave = cartItems.find((item) => sameCartLine(item, productId, variant));
     if (!itemToSave) return;
 
-    setCartItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
+    removeFromCart(productId, variant);
     setSavedItems((saved) => saved.some((item) => sameCartLine(item, productId, variant))
       ? saved
       : [...saved, itemToSave]);
-    // TODO: Call the saved-items service when the backend is connected.
   }
 
   function moveToCart(productId: string, variant?: string) {
@@ -141,20 +244,11 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
     if (!savedItem) return;
 
     setSavedItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-    setCartItems((current) => {
-      const existing = current.find((item) => sameCartLine(item, productId, variant));
-      if (!existing) return [...current, savedItem];
-
-      return current.map((item) => sameCartLine(item, productId, variant)
-        ? { ...item, quantity: item.quantity + savedItem.quantity }
-        : item);
-    });
-    // TODO: Call the cart service when the backend is connected.
+    addToCart(savedItem.productId, savedItem.quantity, savedItem.variant);
   }
 
   function removeSavedItem(productId: string, variant?: string) {
     setSavedItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-    // TODO: Call the saved-items service when the backend is connected.
   }
 
   const value: MarketplaceContextValue = {

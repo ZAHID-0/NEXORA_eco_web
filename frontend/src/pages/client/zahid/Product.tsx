@@ -1,19 +1,63 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Heart, ShoppingBag, Truck } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
+import storeLogoPlaceholder from '../../../assets/placeholders/store-logo.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import { MarketplacePage, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import RatingStars from '../../../components/zahid/common/RatingStars';
+import { fetchBackendProduct, fetchBackendStoreProducts } from '../../../services/oussama/productService';
+import { fetchBackendStore } from '../../../services/manal/storeService';
+import { useAuthUser } from '../../../services/zahid/useAuthUser';
+import type { Product as ProductType, Store } from '../../../types/zahid';
 
 function ProductPage() {
-  const { products, stores } = useDemoData();
+  const { products: demoProducts, stores: demoStores } = useDemoData();
+  const { isDemo } = useAuthUser();
   const { productId } = useParams<{ productId: string }>();
-  const product = productId
-    ? products.find((entry) => entry.id === productId)
-    : products[0];
-  const store = stores.find((entry) => entry.id === product?.storeId);
+
+  const [backendState, setBackendState] = useState<{
+    productId: string;
+    product: ProductType | null;
+    store: Store | null;
+    related: ProductType[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (isDemo || !productId) return;
+    let active = true;
+    fetchBackendProduct(productId)
+      .then(async (foundProduct) => {
+        const [foundStore, storeProducts] = await Promise.all([
+          fetchBackendStore(foundProduct.storeId),
+          fetchBackendStoreProducts(foundProduct.storeId),
+        ]);
+        if (!active) return;
+        setBackendState({
+          productId,
+          product: foundProduct,
+          store: foundStore,
+          related: storeProducts.filter((item) => item.id !== foundProduct.id).slice(0, 4),
+        });
+      })
+      .catch(() => {
+        if (active) setBackendState({ productId, product: null, store: null, related: [] });
+      });
+    return () => { active = false; };
+  }, [isDemo, productId]);
+
+  const loadingProduct = !isDemo && Boolean(productId) && backendState?.productId !== productId;
+  const product = isDemo
+    ? (productId ? demoProducts.find((entry) => entry.id === productId) : demoProducts[0])
+    : (backendState && backendState.productId === productId ? backendState.product : null);
+  const store = isDemo
+    ? demoStores.find((entry) => entry.id === product?.storeId)
+    : (backendState && backendState.productId === productId ? backendState.store : null);
+  const relatedProducts = isDemo
+    ? demoProducts.filter((entry) => entry.storeId === product?.storeId && entry.id !== product?.id).slice(0, 4)
+    : (backendState && backendState.productId === productId ? backendState.related : []);
+
   const {
     favoriteProductIds,
     toggleFavorite,
@@ -22,10 +66,10 @@ function ProductPage() {
     rateProduct,
     ratingError,
   } = useMarketplace();
-  const relatedProducts = products
-    .filter((entry) => entry.storeId === product?.storeId && entry.id !== product?.id)
-    .slice(0, 4);
-  const [selectedColor, setSelectedColor] = useState(product?.colors[0] ?? '');
+  const [selectedColorDraft, setSelectedColorDraft] = useState<{ productId: string; color: string } | null>(null);
+  const selectedColor = selectedColorDraft && selectedColorDraft.productId === product?.id
+    ? selectedColorDraft.color
+    : (product?.colors[0] ?? '');
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [ratingMessage, setRatingMessage] = useState('');
@@ -37,11 +81,21 @@ function ProductPage() {
     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
     : null;
 
+  if (loadingProduct) {
+    return (
+      <MarketplacePage>
+        <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
+          Loading product...
+        </p>
+      </MarketplacePage>
+    );
+  }
+
   if (!product || !store) {
     return (
       <MarketplacePage>
         <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
-          Product details are not available in the sample data.{' '}
+          Product details are not available.{' '}
           <Link to="/shop" className="font-semibold text-primary hover:underline">Browse products</Link>
         </p>
       </MarketplacePage>
@@ -140,7 +194,7 @@ function ProductPage() {
                     title={color}
                     aria-label={`Select ${color}`}
                     aria-pressed={selectedColor === color}
-                    onClick={() => setSelectedColor(color)}
+                    onClick={() => setSelectedColorDraft({ productId: product.id, color })}
                     className={`h-7 w-7 rounded-full border border-gray-300 ${
                       selectedColor === color ? 'ring-2 ring-primary ring-offset-2' : ''
                     }`}
@@ -208,7 +262,12 @@ function ProductPage() {
 
           <Link to={`/store/${store.id}`} className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4 transition hover:border-primary">
             <div className="flex items-center gap-3">
-              <img src={store.logo} alt="" className="h-11 w-11 rounded-lg border border-gray-100 object-cover" />
+              <img
+                src={store.logo || storeLogoPlaceholder}
+                alt=""
+                onError={(event) => { event.currentTarget.src = storeLogoPlaceholder; }}
+                className="h-11 w-11 rounded-lg border border-gray-100 object-cover"
+              />
               <div>
                 <h2 className="text-sm font-bold text-gray-900">Sold by {store.name}</h2>
                 <p className="text-xs font-medium text-gray-500">Independent shop · {store.city}</p>

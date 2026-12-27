@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Manal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Manal\Seller;
+use App\Models\Zahid\Shopper;
 use Illuminate\Http\Request;
 
 class SellerController extends Controller
@@ -32,6 +33,12 @@ class SellerController extends Controller
         $request->validate([
             'user_id' => 'required|integer|exists:users,id|unique:sellers,user_id',
         ]);
+
+        if (Shopper::where('user_id', $request->input('user_id'))->exists()) {
+            return response()->json([
+                'errorMsg' => 'A shopper account cannot also be a seller.',
+            ], 422);
+        }
 
         $seller = new Seller;
         $seller->user_id = $request->input('user_id');

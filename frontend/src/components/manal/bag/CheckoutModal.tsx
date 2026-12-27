@@ -10,13 +10,14 @@ interface CheckoutModalProps {
   isOpen: boolean; // True when the modal should be shown
   onClose: () => void; // Function to close the modal
   items: CartItem[]; // Items currently in the bag
-  user: User | null; // Demo user (used to display saved addresses)
+  user: User | null; // Current user (with saved addresses)
   itemsSubtotal: number; // Sum of item prices before shipping
   shippingFee: number; // Shipping cost
   estimatedTotal: number; // Subtotal + shippingFee
+  onPlaceOrder?: (country: string) => Promise<void> | void; // Saves order to backend when provided
 }
 
-// Popup modal UI for picking a delivery address and payment method (order creation belongs in backend)
+// Popup modal UI for picking a delivery address and payment method
 function CheckoutModal({
   isOpen,
   onClose,
@@ -25,6 +26,7 @@ function CheckoutModal({
   itemsSubtotal,
   shippingFee,
   estimatedTotal,
+  onPlaceOrder,
 }: CheckoutModalProps) {
   // Read the user's saved addresses and find the default one
   const savedAddresses = user?.addresses ?? [];
@@ -64,9 +66,13 @@ function CheckoutModal({
   // Do not render anything while closed
   if (!isOpen) return null;
 
-  // Switch to the UI-only confirmation view (no backend order creation)
-  function handleSubmit(event: FormEvent) {
+  // Save real order via onPlaceOrder when provided
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (onPlaceOrder) {
+      const selected = savedAddresses.find((addr) => addr.id === selectedAddressId);
+      await onPlaceOrder(selected?.country || 'Morocco');
+    }
     setPlaced(true);
   }
 

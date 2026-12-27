@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import { CategoryPills, MarketplacePage, StoreGrid } from '../../../components/zahid/common/ZahidCommon';
-import { fetchBackendStores } from '../../../services/zahid/storeService';
+import { fetchBackendStores } from '../../../services/manal/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { Store, StoreSortOption } from '../../../types/zahid';
 
