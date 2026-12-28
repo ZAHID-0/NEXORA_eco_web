@@ -2,7 +2,6 @@
 
 namespace App\Models\Zahid;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\Zahid\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -28,22 +27,12 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
-    }
-
-    public function conversation()
-    {
-        return $this->hasOne(Conversation::class);
     }
 
     public function shopper()
@@ -53,11 +42,16 @@ class User extends Authenticatable
 
     public function seller()
     {
-        return $this->hasOne(\App\Models\Manal\Seller::class);
+        return $this->hasOne(\App\Models\Manal\Seller::class, 'user_id');
+    }
+
+    public function conversation()
+    {
+        return $this->hasOne(Conversation::class, 'user_id');
     }
 
     public function orders()
     {
-        return $this->hasMany(Order::class);
+        return $this->hasMany(Order::class, 'user_id');
     }
 }

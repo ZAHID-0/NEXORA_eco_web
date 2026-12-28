@@ -69,6 +69,8 @@ class AddressController extends Controller
 
         if ($validated['is_default'] ?? false) {
             Address::where('user_id', $request->user()->id)->update(['is_default' => false]);
+        } elseif (array_key_exists('is_default', $validated) && (bool) $address->is_default) {
+            $validated['is_default'] = true;
         }
 
         $address->fill($validated);
@@ -85,7 +87,18 @@ class AddressController extends Controller
             return response()->json(['errorMsg' => 'Address not found'], 404);
         }
 
+        $wasDefault = (bool) $address->is_default;
         $address->delete();
+
+        if ($wasDefault) {
+            $replacement = Address::where('user_id', $request->user()->id)
+                ->orderByDesc('id')
+                ->first();
+            if ($replacement) {
+                $replacement->is_default = true;
+                $replacement->save();
+            }
+        }
 
         return response()->json(['successMsg' => 'Address deleted']);
     }

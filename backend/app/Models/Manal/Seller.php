@@ -5,8 +5,6 @@ namespace App\Models\Manal;
 use App\Models\Zahid\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Seller extends Model
 {
@@ -18,13 +16,18 @@ class Seller extends Model
 
     protected $fillable = ['user_id'];
 
-    public function user(): BelongsTo
+    public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function stores(): HasMany
+    public function store()
     {
-        return $this->hasMany(Store::class, 'seller_id');
+        return $this->hasOne(Store::class, 'seller_id');
+    }
+
+    public function stores()
+    {
+        return $this->hasOne(Store::class, 'seller_id');
     }
 }

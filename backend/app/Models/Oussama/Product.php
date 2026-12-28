@@ -4,6 +4,8 @@ namespace App\Models\Oussama;
 
 use App\Models\Manal\Category;
 use App\Models\Manal\Store;
+use App\Models\Manal\Review;
+use App\Models\Zahid\Shopper;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -39,5 +41,22 @@ class Product extends Model
     public function variants()
     {
         return $this->hasMany(ProductVariant::class, 'product_id');
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class, 'Id_products');
+    }
+
+    public function shoppersWhoLike()
+    {
+        return $this->belongsToMany(
+            Shopper::class,
+            'product_likes',
+            'product_id',
+            'user_id',
+            'id',
+            'user_id'
+        );
     }
 }

@@ -11,49 +11,45 @@ class StoreController extends Controller
 {
     public function index()
     {
-        $listOfStores = Store::with('seller.user')->get();
-        return response()->json(compact('listOfStores'));
+        return response()->json([
+            'listOfStores' => Store::with('seller.user')->get(),
+        ]);
     }
 
     public function show(Request $request)
     {
-        $idStore = $request->id;
-        $selectedStore = Store::with('seller.user')->find($idStore);
+        $selectedStore = Store::with('seller.user')->find($request->id);
 
         if (!$selectedStore) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        return response()->json(compact('selectedStore'));
+        return response()->json(['selectedStore' => $selectedStore]);
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'seller_id' => 'nullable|integer|exists:sellers,id',
+        if (! $request->user()->seller) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:stores,slug',
             'city' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'logo_url' => 'nullable|string',
+            'banner_url' => 'nullable|string',
+            'theme_color' => 'nullable|string|max:50',
+            'shipping_policy' => 'nullable|string',
+            'return_policy' => 'nullable|string',
             'contact_email' => 'nullable|email|max:255',
+            'contact_phone' => 'nullable|string|max:30',
             'free_shipping_threshold' => 'nullable|numeric|min:0',
         ]);
 
-        $store = new Store;
-        $store->seller_id = $request->input('seller_id') ?? $request->user()?->seller?->id;
-        $store->name = $request->input('name');
-        $store->slug = $request->input('slug');
-        $store->city = $request->input('city');
-        $store->description = $request->input('description');
-        $store->logo_url = $request->input('logo_url');
-        $store->banner_url = $request->input('banner_url');
-        $store->theme_color = $request->input('theme_color');
-        $store->shipping_policy = $request->input('shipping_policy');
-        $store->return_policy = $request->input('return_policy');
-        $store->contact_email = $request->input('contact_email');
-        $store->contact_phone = $request->input('contact_phone');
-        $store->free_shipping_threshold = $request->input('free_shipping_threshold');
-
-        $store->save();
+        $validated['seller_id'] = $request->user()->seller->id;
+        $store = Store::create($validated);
 
         if ($request->user()) {
             DB::table('store_owners')->updateOrInsert(
@@ -73,31 +69,30 @@ class StoreController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        $request->validate([
-            'seller_id' => 'nullable|integer|exists:sellers,id',
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $store->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:stores,slug,' . $id . ',Id_stores',
             'city' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'logo_url' => 'nullable|string',
+            'banner_url' => 'nullable|string',
+            'theme_color' => 'nullable|string|max:50',
+            'shipping_policy' => 'nullable|string',
+            'return_policy' => 'nullable|string',
             'contact_email' => 'nullable|email|max:255',
+            'contact_phone' => 'nullable|string|max:30',
             'free_shipping_threshold' => 'nullable|numeric|min:0',
         ]);
 
-        if ($request->has('seller_id')) {
-            $store->seller_id = $request->input('seller_id');
-        }
-        $store->name = $request->input('name');
-        $store->slug = $request->input('slug');
-        $store->city = $request->input('city');
-        $store->description = $request->input('description');
-        $store->logo_url = $request->input('logo_url');
-        $store->banner_url = $request->input('banner_url');
-        $store->theme_color = $request->input('theme_color');
-        $store->shipping_policy = $request->input('shipping_policy');
-        $store->return_policy = $request->input('return_policy');
-        $store->contact_email = $request->input('contact_email');
-        $store->contact_phone = $request->input('contact_phone');
-        $store->free_shipping_threshold = $request->input('free_shipping_threshold');
-
+        $store->fill($validated);
         $store->save();
         return response()->json(['successMsg' => 'Store updated successfully', 'store' => $store]);
     }
@@ -108,6 +103,14 @@ class StoreController extends Controller
 
         if (!$store) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
+        }
+
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $store->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
         $store->delete();

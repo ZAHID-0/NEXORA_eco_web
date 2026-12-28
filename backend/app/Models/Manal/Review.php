@@ -2,9 +2,11 @@
 
 namespace App\Models\Manal;
 
-use App\Models\Zahid\User;
+use App\Models\Zahid\Shopper;
+use App\Models\Oussama\Product;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Review extends Model
 {
@@ -28,8 +30,13 @@ class Review extends Model
         ];
     }
 
-    public function user()
+    public function shopper(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'Id_USER');
+        return $this->belongsTo(Shopper::class, 'Id_USER', 'user_id');
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'Id_products');
     }
 }

@@ -6,44 +6,101 @@ use App\Http\Controllers\Controller;
 use App\Models\Oussama\OrderItem;
 use App\Models\Zahid\BagItem;
 use App\Models\Zahid\Order;
+use App\Models\Manal\Store;
+use App\Models\Oussama\ProductVariant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
     public function index(Request $request)
     {
-        return $request->user()->orders()->latest()->get();
+        return $request->user()->orders()
+            ->with(['store', 'orderItems.variant.product', 'payments'])
+            ->latest()
+            ->get();
     }
 
     public function store(Request $request)
     {
-        $order = new Order;
-        $order->user_id = $request->user()->id;
-        $order->subtotal = $request->input('subtotal');
-        $order->shipping_fee = $request->input('shipping_fee', 0);
-        $order->total = $request->input('total');
-        $order->country = $request->input('country', 'Morocco');
-        $order->status = $request->input('status', 'processing');
-        $order->tracking_number = $request->input('tracking_number', 'NX-'.strtoupper(substr(uniqid(), -6)));
-        $order->save();
+        $validated = $request->validate([
+            'store_id' => ['required', 'integer', 'exists:stores,Id_stores'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_variant_id' => ['required', 'integer', 'distinct', 'exists:product_variants,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'shipping_fee' => ['nullable', 'numeric', 'min:0'],
+            'country' => ['nullable', 'string', 'max:100'],
+            'clear_bag' => ['nullable', 'boolean'],
+        ]);
 
-        $items = $request->input('items', []);
-        if (is_array($items)) {
-            foreach ($items as $item) {
-                if (isset($item['product_id'], $item['quantity'], $item['total'])) {
-                    OrderItem::create([
-                        'order_id' => $order->id,
-                        'product_id' => $item['product_id'],
-                        'quantity' => $item['quantity'],
-                        'total' => $item['total'],
+        $store = Store::findOrFail($validated['store_id']);
+        $shippingFee = (float) ($validated['shipping_fee'] ?? 0);
+
+        $order = DB::transaction(function () use ($request, $validated, $store, $shippingFee) {
+            $subtotal = 0;
+            $preparedItems = [];
+
+            foreach ($validated['items'] as $inputItem) {
+                $variant = ProductVariant::with('product')
+                    ->lockForUpdate()
+                    ->find($inputItem['product_variant_id']);
+
+                if (! $variant || (int) $variant->product->Id_stores !== (int) $store->Id_stores) {
+                    throw ValidationException::withMessages([
+                        'items' => ['Every item must belong to the selected store.'],
                     ]);
                 }
-            }
-        }
 
-        if ($request->boolean('clear_bag', true)) {
-            BagItem::where('user_id', $request->user()->id)->delete();
-        }
+                $quantity = (int) $inputItem['quantity'];
+                if ($variant->stock === null || $variant->stock < $quantity) {
+                    throw ValidationException::withMessages([
+                        'items' => ['Insufficient stock for product variant '.$variant->id.'.'],
+                    ]);
+                }
+
+                $unitPrice = (float) $variant->product->price;
+                $lineTotal = round($unitPrice * $quantity, 2);
+                $subtotal += $lineTotal;
+                $preparedItems[] = [
+                    'variant' => $variant,
+                    'quantity' => $quantity,
+                    'unit_price' => $unitPrice,
+                    'total' => $lineTotal,
+                ];
+            }
+
+            $order = Order::create([
+                'user_id' => $request->user()->id,
+                'store_id' => $store->Id_stores,
+                'subtotal' => round($subtotal, 2),
+                'shipping_fee' => round($shippingFee, 2),
+                'total' => round($subtotal + $shippingFee, 2),
+                'country' => $validated['country'] ?? 'Morocco',
+                'status' => 'processing',
+                'tracking_number' => 'NX-'.strtoupper(substr(uniqid(), -6)),
+            ]);
+
+            foreach ($preparedItems as $preparedItem) {
+                $variant = $preparedItem['variant'];
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $variant->product_id,
+                    'product_variant_id' => $variant->id,
+                    'quantity' => $preparedItem['quantity'],
+                    'unit_price' => $preparedItem['unit_price'],
+                    'total' => $preparedItem['total'],
+                ]);
+                $variant->stock -= $preparedItem['quantity'];
+                $variant->save();
+            }
+
+            if ($request->boolean('clear_bag', true)) {
+                BagItem::where('user_id', $request->user()->id)->delete();
+            }
+
+            return $order->load(['store', 'orderItems.variant.product', 'payments']);
+        });
 
         return response()->json($order, 201);
     }
@@ -54,16 +111,26 @@ class OrderController extends Controller
             abort(403);
         }
 
-        return $order;
+        return $order->load(['store', 'orderItems.variant.product', 'payments']);
     }
 
     public function updateStatus(Request $request, Order $order)
     {
-        if ((int) $order->user_id !== (int) $request->user()->id) {
-            abort(403);
+        $isOwner = (int) $order->user_id === (int) $request->user()->id;
+        $isStoreOwner = DB::table('store_owners')
+            ->where('Id_stores', $order->store_id)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+
+        if (! $isOwner && ! $isStoreOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
-        $order->status = $request->input('status');
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:processing,shipped,completed,cancelled'],
+        ]);
+
+        $order->status = $validated['status'];
         $order->save();
 
         return $order;

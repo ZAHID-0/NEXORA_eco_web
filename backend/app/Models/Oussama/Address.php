@@ -2,9 +2,10 @@
 
 namespace App\Models\Oussama;
 
-use App\Models\Zahid\User;
+use App\Models\Zahid\Shopper;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Address extends Model
 {
@@ -29,8 +30,8 @@ class Address extends Model
         ];
     }
 
-    public function user()
+    public function shopper(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id');
+        return $this->belongsTo(Shopper::class, 'user_id', 'user_id');
     }
 }

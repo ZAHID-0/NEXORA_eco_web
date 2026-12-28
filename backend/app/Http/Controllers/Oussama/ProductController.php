@@ -8,6 +8,7 @@ use App\Models\Manal\Store;
 use App\Models\Oussama\Product;
 use App\Models\Oussama\ProductVariant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
@@ -55,7 +56,15 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        $request->validate([
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $selectedStore->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'category' => 'nullable|string|max:255',
             'description' => 'nullable|string',
@@ -69,8 +78,8 @@ class ProductController extends Controller
             'image' => 'nullable|string',
         ]);
 
-        $price = $request->input('price');
-        $oldPrice = $request->input('oldPrice');
+        $price = $validated['price'];
+        $oldPrice = $validated['oldPrice'] ?? null;
 
         if ($oldPrice !== null && $oldPrice <= $price) {
             return response()->json([
@@ -79,36 +88,37 @@ class ProductController extends Controller
         }
 
         $categoryId = null;
-        if ($request->filled('category')) {
-            $category = Category::where('name', $request->input('category'))->first();
+        if (! empty($validated['category'])) {
+            $category = Category::where('name', $validated['category'])->first();
             if ($category) {
                 $categoryId = $category->Id_categories;
             }
         }
 
-        $item = new Product;
-        $item->Id_stores = $selectedStore->Id_stores;
-        $item->Id_categories = $categoryId;
-        $item->name = trim($request->input('name'));
-        $item->description = $request->input('description');
-        $item->price = $price;
-        $item->old_price = $oldPrice;
-        $item->stock = $request->input('stock');
-        $item->label = $request->input('label');
-        $item->status = $request->input('status', 'active');
-        $item->image_url = $request->input('image');
-        $item->save();
+        $item = Product::create([
+            'Id_stores' => $selectedStore->Id_stores,
+            'Id_categories' => $categoryId,
+            'name' => trim($validated['name']),
+            'description' => $validated['description'] ?? null,
+            'price' => $price,
+            'old_price' => $oldPrice,
+            'stock' => $validated['stock'],
+            'label' => $validated['label'] ?? null,
+            'status' => $validated['status'] ?? 'active',
+            'image_url' => $validated['image'] ?? null,
+        ]);
 
-        $colors = $request->input('colors', []);
+        $colors = $validated['colors'] ?? [];
         if (is_array($colors)) {
             foreach ($colors as $color) {
                 $trimmedColor = trim($color);
                 if ($trimmedColor !== '') {
-                    $variant = new ProductVariant;
-                    $variant->product_id = $item->id;
-                    $variant->option_name = 'color';
-                    $variant->option_value = $trimmedColor;
-                    $variant->save();
+                    ProductVariant::create([
+                        'product_id' => $item->id,
+                        'option_name' => 'color',
+                        'option_value' => $trimmedColor,
+                        'stock' => (int) $item->stock,
+                    ]);
                 }
             }
         }
@@ -129,6 +139,14 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $selectedStore->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
         $item = Product::where('id', $product)
             ->where('Id_stores', $selectedStore->Id_stores)
             ->first();
@@ -137,7 +155,7 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Product not found'], 404);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'category' => 'sometimes|nullable|string|max:255',
             'description' => 'sometimes|nullable|string',
@@ -151,8 +169,8 @@ class ProductController extends Controller
             'image' => 'sometimes|nullable|string',
         ]);
 
-        $newPrice = $request->has('price') ? $request->input('price') : $item->price;
-        $newOldPrice = $request->has('oldPrice') ? $request->input('oldPrice') : $item->old_price;
+        $newPrice = array_key_exists('price', $validated) ? $validated['price'] : $item->price;
+        $newOldPrice = array_key_exists('oldPrice', $validated) ? $validated['oldPrice'] : $item->old_price;
 
         if ($newOldPrice !== null && $newOldPrice <= $newPrice) {
             return response()->json([
@@ -160,55 +178,42 @@ class ProductController extends Controller
             ], 422);
         }
 
-        if ($request->has('name')) {
-            $item->name = trim($request->input('name'));
-        }
-        if ($request->has('category')) {
+        if (array_key_exists('category', $validated)) {
             $categoryId = null;
-            if ($request->filled('category')) {
-                $category = Category::where('name', $request->input('category'))->first();
+            if (! empty($validated['category'])) {
+                $category = Category::where('name', $validated['category'])->first();
                 if ($category) {
                     $categoryId = $category->Id_categories;
                 }
             }
             $item->Id_categories = $categoryId;
         }
-        if ($request->has('description')) {
-            $item->description = $request->input('description');
-        }
-        if ($request->has('price')) {
-            $item->price = $request->input('price');
-        }
-        if ($request->has('oldPrice')) {
-            $item->old_price = $request->input('oldPrice');
-        }
-        if ($request->has('stock')) {
-            $item->stock = $request->input('stock');
-        }
-        if ($request->has('label')) {
-            $item->label = $request->input('label');
-        }
-        if ($request->has('status')) {
-            $item->status = $request->input('status');
-        }
-        if ($request->has('image')) {
-            $item->image_url = $request->input('image');
-        }
+        $item->fill([
+            'name' => isset($validated['name']) ? trim($validated['name']) : $item->name,
+            'description' => array_key_exists('description', $validated) ? $validated['description'] : $item->description,
+            'price' => array_key_exists('price', $validated) ? $validated['price'] : $item->price,
+            'old_price' => array_key_exists('oldPrice', $validated) ? $validated['oldPrice'] : $item->old_price,
+            'stock' => array_key_exists('stock', $validated) ? $validated['stock'] : $item->stock,
+            'label' => array_key_exists('label', $validated) ? $validated['label'] : $item->label,
+            'status' => array_key_exists('status', $validated) ? $validated['status'] : $item->status,
+            'image_url' => array_key_exists('image', $validated) ? $validated['image'] : $item->image_url,
+        ]);
 
         $item->save();
 
-        if ($request->has('colors')) {
+        if (array_key_exists('colors', $validated)) {
             ProductVariant::where('product_id', $item->id)->delete();
-            $colors = $request->input('colors', []);
+            $colors = $validated['colors'] ?? [];
             if (is_array($colors)) {
                 foreach ($colors as $color) {
                     $trimmedColor = trim($color);
                     if ($trimmedColor !== '') {
-                        $variant = new ProductVariant;
-                        $variant->product_id = $item->id;
-                        $variant->option_name = 'color';
-                        $variant->option_value = $trimmedColor;
-                        $variant->save();
+                        ProductVariant::create([
+                            'product_id' => $item->id,
+                            'option_name' => 'color',
+                            'option_value' => $trimmedColor,
+                            'stock' => (int) $item->stock,
+                        ]);
                     }
                 }
             }
@@ -222,12 +227,20 @@ class ProductController extends Controller
         ]);
     }
 
-    public function destroy($store, $product)
+    public function destroy(Request $request, $store, $product)
     {
         $selectedStore = Store::find($store);
 
         if (!$selectedStore) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
+        }
+
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $selectedStore->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
         $item = Product::where('id', $product)
@@ -242,6 +255,33 @@ class ProductController extends Controller
 
         return response()->json([
             'successMsg' => 'Product deleted successfully',
+        ]);
+    }
+
+    public function updateVariantStock(Request $request, $variant)
+    {
+        $selectedVariant = ProductVariant::with('product.store')->find($variant);
+        if (! $selectedVariant) {
+            return response()->json(['errorMsg' => 'Product variant not found'], 404);
+        }
+
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $selectedVariant->product->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $validated = $request->validate([
+            'stock' => ['required', 'integer', 'min:0'],
+        ]);
+        $selectedVariant->stock = $validated['stock'];
+        $selectedVariant->save();
+
+        return response()->json([
+            'successMsg' => 'Variant stock updated successfully',
+            'variant' => $selectedVariant,
         ]);
     }
 }

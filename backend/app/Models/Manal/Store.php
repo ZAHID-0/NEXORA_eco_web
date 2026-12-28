@@ -4,7 +4,9 @@ namespace App\Models\Manal;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Oussama\Product;
+use App\Models\Zahid\Shopper;
+use App\Models\Zahid\Order;
 
 class Store extends Model
 {
@@ -39,8 +41,42 @@ class Store extends Model
         ];
     }
 
-    public function seller(): BelongsTo
+    public function seller()
     {
         return $this->belongsTo(Seller::class, 'seller_id');
+    }
+
+    public function products()
+    {
+        return $this->hasMany(Product::class, 'Id_stores', 'Id_stores');
+    }
+
+    public function categories()
+    {
+        return $this->belongsToMany(
+            Category::class,
+            'store_categories',
+            'Id_stores',
+            'Id_categories',
+            'Id_stores',
+            'Id_categories'
+        );
+    }
+
+    public function shoppersWhoFollow()
+    {
+        return $this->belongsToMany(
+            Shopper::class,
+            'store_follows',
+            'Id_stores',
+            'user_id',
+            'Id_stores',
+            'user_id'
+        );
+    }
+
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'store_id', 'Id_stores');
     }
 }

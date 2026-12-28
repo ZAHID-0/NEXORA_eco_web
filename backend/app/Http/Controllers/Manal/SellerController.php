@@ -30,19 +30,27 @@ class SellerController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $seller = $request->user()->seller;
+
+        if (! $seller) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id|unique:sellers,user_id',
         ]);
 
-        if (Shopper::where('user_id', $request->input('user_id'))->exists()) {
+        if ((int) $validated['user_id'] !== (int) $request->user()->id) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        if (Shopper::where('user_id', $validated['user_id'])->exists()) {
             return response()->json([
                 'errorMsg' => 'A shopper account cannot also be a seller.',
             ], 422);
         }
 
-        $seller = new Seller;
-        $seller->user_id = $request->input('user_id');
-        $seller->save();
+        $seller = Seller::create($validated);
 
         return response()->json([
             'successMsg' => 'Seller created successfully',
@@ -58,11 +66,15 @@ class SellerController extends Controller
             return response()->json(['errorMsg' => 'Seller not found'], 404);
         }
 
-        $request->validate([
+        if (! $request->user()->seller || (int) $seller->user_id !== (int) $request->user()->id) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $validated = $request->validate([
             'user_id' => 'required|integer|exists:users,id|unique:sellers,user_id,' . $id,
         ]);
 
-        $seller->user_id = $request->input('user_id');
+        $seller->fill($validated);
         $seller->save();
 
         return response()->json([
@@ -77,6 +89,10 @@ class SellerController extends Controller
 
         if (! $seller) {
             return response()->json(['errorMsg' => 'Seller not found'], 404);
+        }
+
+        if (! $request->user()->seller || (int) $seller->user_id !== (int) $request->user()->id) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
         $seller->delete();

@@ -8,8 +8,9 @@ class Message extends Model
 {
     protected $fillable = ['conversation_id', 'role', 'content'];
 
-    public function conversation() {
-        return $this->belongsTo(\App\Models\Zahid\Conversation::class);
+    public function conversation()
+    {
+        return $this->belongsTo(Conversation::class, 'conversation_id');
     }
 }
     

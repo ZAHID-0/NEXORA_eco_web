@@ -10,8 +10,7 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $listOfCategories = Category::all();
-        return response()->json(compact('listOfCategories'));
+        return response()->json(['listOfCategories' => Category::all()]);
     }
 
     public function show(Request $request)
@@ -28,45 +27,48 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        if (! $request->user()->seller) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:categories,slug',
             'category_type' => 'required|string|max:50',
         ]);
 
-        $category = new Category;
-        $category->name = $request->input('name');
-        $category->slug = $request->input('slug');
-        $category->category_type = $request->input('category_type');
-
-        $category->save();
+        $category = Category::create($validated);
         return response()->json(['successMsg' => 'Category created successfully', 'category' => $category], 201);
     }
 
     public function update(Request $request, $id)
     {
+        if (! $request->user()->seller) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
         $category = Category::find($id);
 
         if (!$category) {
             return response()->json(['errorMsg' => 'Category not found'], 404);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:categories,slug,' . $id . ',Id_categories',
             'category_type' => 'required|string|max:50',
         ]);
 
-        $category->name = $request->input('name');
-        $category->slug = $request->input('slug');
-        $category->category_type = $request->input('category_type');
-
+        $category->fill($validated);
         $category->save();
         return response()->json(['successMsg' => 'Category updated successfully', 'category' => $category]);
     }
 
     public function destroy(Request $request, $id)
     {
+        if (! $request->user()->seller) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
         $category = Category::find($id);
 
         if (!$category) {
