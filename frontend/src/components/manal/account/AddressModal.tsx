@@ -10,14 +10,13 @@ interface AddressModalProps {
   addressToEdit?: Address | null; // Existing address when editing, or null when adding
   onClose: () => void; // Function to close the modal
   onSave?: (data: Omit<Address, 'id'>) => Promise<void> | void; // Saves address to backend when provided
-  onSubmitPreview?: () => void; // Optional callback after closing the UI-only form
 }
 
 // Preset label buttons shown at the top of the form
 const addressLabels = ['Home', 'Work', 'Studio', 'Other'];
 
 // Popup modal UI for adding or editing a shipping address
-function AddressModal({ addressToEdit, onClose, onSave, onSubmitPreview }: AddressModalProps) {
+function AddressModal({ addressToEdit, onClose, onSave }: AddressModalProps) {
   // Input states initialized from addressToEdit (or empty defaults for a new address)
   const [label, setLabel] = useState(addressToEdit?.label ?? 'Home');
   const [street, setStreet] = useState(addressToEdit?.street ?? '');
@@ -25,6 +24,8 @@ function AddressModal({ addressToEdit, onClose, onSave, onSubmitPreview }: Addre
   const [postalCode, setPostalCode] = useState(addressToEdit?.postalCode ?? '');
   const [country, setCountry] = useState(addressToEdit?.country ?? 'Morocco');
   const [isDefault, setIsDefault] = useState(addressToEdit?.isDefault ?? false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Close the modal when pressing Escape
   useEffect(() => {
@@ -41,13 +42,20 @@ function AddressModal({ addressToEdit, onClose, onSave, onSubmitPreview }: Addre
   // Save to backend if onSave is provided, otherwise run preview callback
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (onSave) {
-      await onSave({ label, street, city, postalCode, country, isDefault });
-      onClose();
+    setFormError('');
+    if (!onSave) {
+      setFormError('Address saving is unavailable. Please sign in again.');
       return;
     }
-    onSubmitPreview?.();
-    onClose();
+    setSubmitting(true);
+    try {
+      await onSave({ label, street, city, postalCode, country, isDefault });
+      onClose();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Could not save the address.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -80,6 +88,11 @@ function AddressModal({ addressToEdit, onClose, onSave, onSubmitPreview }: Addre
 
         {/* Address form */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          {formError && (
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {formError}
+            </p>
+          )}
           {/* Address label selector buttons */}
           <div>
             <p className="mb-1.5 font-semibold text-gray-700">Label</p>
@@ -175,9 +188,10 @@ function AddressModal({ addressToEdit, onClose, onSave, onSubmitPreview }: Addre
             </button>
             <button
               type="submit"
+              disabled={submitting}
               className="flex-1 cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
             >
-              Save address
+              {submitting ? 'Saving...' : 'Save address'}
             </button>
           </div>
         </form>

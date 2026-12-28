@@ -16,7 +16,15 @@ class OrderController extends Controller
 {
     public function index(Request $request)
     {
-        return $request->user()->orders()
+        $storeIds = DB::table('store_owners')
+            ->where('user_id', $request->user()->id)
+            ->pluck('Id_stores');
+
+        return Order::query()
+            ->where('user_id', $request->user()->id)
+            ->when($storeIds->isNotEmpty(), function ($query) use ($storeIds) {
+                $query->orWhereIn('store_id', $storeIds);
+            })
             ->with(['store', 'orderItems.variant.product', 'payments'])
             ->latest()
             ->get();
@@ -31,6 +39,10 @@ class OrderController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'shipping_fee' => ['nullable', 'numeric', 'min:0'],
             'country' => ['nullable', 'string', 'max:100'],
+            'shipping_name' => ['nullable', 'string', 'max:255'],
+            'shipping_street' => ['nullable', 'string', 'max:255'],
+            'shipping_city' => ['nullable', 'string', 'max:100'],
+            'shipping_postal_code' => ['nullable', 'string', 'max:30'],
             'clear_bag' => ['nullable', 'boolean'],
         ]);
 
@@ -77,6 +89,10 @@ class OrderController extends Controller
                 'shipping_fee' => round($shippingFee, 2),
                 'total' => round($subtotal + $shippingFee, 2),
                 'country' => $validated['country'] ?? 'Morocco',
+                'shipping_name' => $validated['shipping_name'] ?? null,
+                'shipping_street' => $validated['shipping_street'] ?? null,
+                'shipping_city' => $validated['shipping_city'] ?? null,
+                'shipping_postal_code' => $validated['shipping_postal_code'] ?? null,
                 'status' => 'processing',
                 'tracking_number' => 'NX-'.strtoupper(substr(uniqid(), -6)),
             ]);

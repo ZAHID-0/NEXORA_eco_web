@@ -15,6 +15,7 @@ import {
   updateBackendStore,
 } from '../../services/manal/storeService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
+import { fetchBackendOrders, updateBackendOrderStatus } from '../../services/zahid/orderService';
 import type {
   NewProductInput,
   OrderStatus,
@@ -89,6 +90,7 @@ function SellerProviderState({ children }: SellerProviderProps) {
 
   const [realStore, setRealStore] = useState<SellerStore>(EMPTY_REAL_STORE);
   const [realProducts, setRealProducts] = useState<SellerProduct[]>([]);
+  const [realOrders, setRealOrders] = useState<SellerContextValue['orders']>([]);
   const [demoStoreState, setDemoStoreState] = useState<SellerStore>(demoStore);
   const [demoProductsState, setDemoProductsState] = useState<SellerProduct[]>(demoProducts);
   const [demoOrdersState, setDemoOrdersState] = useState(demoOrders);
@@ -139,8 +141,38 @@ function SellerProviderState({ children }: SellerProviderProps) {
         };
         setRealStore(mapped);
         setStoreVersion((v) => v + 1);
-        const storeProducts = await fetchBackendStoreProducts(mine.Id_stores);
-        if (active) setRealProducts(storeProducts);
+        const [storeProducts, backendOrders] = await Promise.all([
+          fetchBackendStoreProducts(mine.Id_stores),
+          fetchBackendOrders(),
+        ]);
+        if (active) {
+          setRealProducts(storeProducts);
+          setRealOrders(backendOrders
+            .filter((order) => Number(order.store_id ?? mine.Id_stores) === mine.Id_stores)
+            .map((order) => ({
+              id: String(order.id),
+              userId: String(order.user_id),
+              customerId: String(order.user_id),
+              storeId: String(order.store_id ?? mine.Id_stores),
+              date: order.created_at ?? new Date().toISOString(),
+              status: order.status === 'shipped'
+                ? 'in_transit'
+                : order.status === 'completed'
+                  ? 'delivered'
+                  : order.status === 'cancelled'
+                    ? 'cancelled'
+                    : 'processing',
+              items: (order.order_items ?? []).map((item) => ({
+                productId: String(item.product_id),
+                name: `Product #${item.product_id}`,
+                qty: item.quantity,
+                price: Number(item.unit_price),
+              })),
+              subtotal: Number(order.subtotal),
+              shipping: Number(order.shipping_fee),
+              total: Number(order.total),
+            })));
+        }
       })
       .catch(() => {
         if (active) setToastMessage('Could not load your store from the backend.');
@@ -239,14 +271,28 @@ function SellerProviderState({ children }: SellerProviderProps) {
   }
 
   function updateOrderStatus(orderId: string, status: OrderStatus) {
-    if (!isDemo) {
-      showToast('Order status updates are not linked yet.');
+    if (isDemo) {
+      setDemoOrdersState((current) => current.map((order) =>
+        order.id === orderId ? { ...order, status } : order,
+      ));
+      showToast(`Order status changed to ${status.replace('_', ' ')} in demo preview.`);
       return;
     }
-    setDemoOrdersState((current) => current.map((order) =>
-      order.id === orderId ? { ...order, status } : order,
-    ));
-    showToast(`Order status changed to ${status.replace('_', ' ')} in demo preview.`);
+    const backendStatus = status === 'in_transit'
+      ? 'shipped'
+      : status === 'delivered'
+        ? 'completed'
+        : status;
+    void updateBackendOrderStatus(Number(orderId), backendStatus)
+      .then(() => {
+        setRealOrders((current) => current.map((order) =>
+          order.id === orderId ? { ...order, status } : order,
+        ));
+        showToast('Order status updated.');
+      })
+      .catch((error) => {
+        showToast(error instanceof Error ? error.message : 'Could not update order status.');
+      });
   }
 
   function updateStore(updated: Partial<SellerStore>) {
@@ -302,7 +348,7 @@ function SellerProviderState({ children }: SellerProviderProps) {
     store: activeStore,
     storeVersion,
     products: activeProducts,
-    orders: isDemo ? demoOrdersState : [],
+    orders: isDemo ? demoOrdersState : realOrders,
     customers: isDemo ? demoCustomers : [],
     stats: isDemo ? stats : EMPTY_STATS,
     activePage,

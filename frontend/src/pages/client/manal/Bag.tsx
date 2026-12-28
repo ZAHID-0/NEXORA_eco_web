@@ -360,7 +360,16 @@ function Bag() {
           itemsSubtotal={subtotal}
           shippingFee={shipping}
           estimatedTotal={total}
-          onPlaceOrder={!isDemo && authUser ? async (country, paymentMethod) => {
+          onPlaceOrder={!isDemo && authUser ? async (
+            shippingDetails: {
+              country: string;
+              shipping_name: string;
+              shipping_street: string;
+              shipping_city: string;
+              shipping_postal_code: string;
+            },
+            paymentMethod: 'card' | 'cod',
+          ) => {
             const grouped = new Map<string, CartItem[]>();
             for (const item of bagItems) {
               const storeItems = grouped.get(item.storeId) ?? [];
@@ -395,7 +404,11 @@ function Bag() {
               const order = await createBackendOrder({
                 store_id: Number(storeId),
                 shipping_fee: storeShipping,
-                country,
+                    country: shippingDetails.country,
+                    shipping_name: shippingDetails.shipping_name,
+                    shipping_street: shippingDetails.shipping_street,
+                    shipping_city: shippingDetails.shipping_city,
+                    shipping_postal_code: shippingDetails.shipping_postal_code,
                 items: resolvedItems,
                 clear_bag: true,
               });

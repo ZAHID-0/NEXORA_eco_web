@@ -210,6 +210,18 @@ export interface BackendOrder {
   status: string;
   tracking_number?: string | null;
   created_at?: string;
+  store_id?: number;
+  store?: {
+    Id_stores: number;
+    name: string;
+  } | null;
+  order_items?: Array<{
+    product_id: number;
+    product_variant_id: number;
+    quantity: number;
+    unit_price: number | string;
+    total: number | string;
+  }>;
 }
 
 export interface ZahidAuthResponse {
