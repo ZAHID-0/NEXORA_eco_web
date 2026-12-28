@@ -35,10 +35,12 @@ function SignUp() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
+    setSubmitting(true);
     try {
       const data = await register({
         name: `${firstName} ${lastName}`.trim(),
@@ -49,6 +51,8 @@ function SignUp() {
       navigate(data.user.role === 'seller' ? '/seller' : '/');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Registration failed.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -228,9 +232,10 @@ function SignUp() {
             {/* Submit button */}
             <button
               type="submit"
+              disabled={submitting}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-semibold text-white hover:bg-blue-700"
             >
-              Create account <ArrowRight size={14} />
+              {submitting ? 'Creating account...' : 'Create account'} <ArrowRight size={14} />
             </button>
           </form>
         </section>

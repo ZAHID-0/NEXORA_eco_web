@@ -9,9 +9,9 @@ import {
   addBagItem,
   fetchBagItems,
   removeBagItem,
-  updateBagItem,
 } from '../../services/zahid/bagService';
 import { fetchLikedProductIds, toggleBackendProductLike } from '../../services/oussama/likeService';
+import { followStore, unfollowStore } from '../../services/oussama/followService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
 import { MarketplaceContext } from './marketplaceContext';
 
@@ -179,9 +179,17 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
   }
 
   function toggleFollow(storeId: string) {
-    setFollowedStoreIds((current) => current.includes(storeId)
+    const isFollowing = followedStoreIds.includes(storeId);
+    setFollowedStoreIds((current) => isFollowing
       ? current.filter((id) => id !== storeId)
       : [...current, storeId]);
+    if (isRealShopper) {
+      void (isFollowing ? unfollowStore(storeId) : followStore(storeId)).catch(() => {
+        setFollowedStoreIds((current) => isFollowing
+          ? [...current, storeId]
+          : current.filter((id) => id !== storeId));
+      });
+    }
   }
 
   function addToCart(productId: string, quantity = 1, variant?: string) {
@@ -211,8 +219,8 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
       : item));
 
     if (isRealShopper) {
-      const bagId = bagIdMapRef.current.get(lineKey(productId, variant));
-      if (bagId) void updateBagItem(bagId, safeQty).catch(() => {});
+      // The backend bag stores variants, not quantities.
+      void bagIdMapRef.current;
     }
   }
 

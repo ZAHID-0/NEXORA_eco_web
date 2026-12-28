@@ -14,7 +14,13 @@ interface CheckoutModalProps {
   itemsSubtotal: number; // Sum of item prices before shipping
   shippingFee: number; // Shipping cost
   estimatedTotal: number; // Subtotal + shippingFee
-  onPlaceOrder?: (country: string) => Promise<void> | void; // Saves order to backend when provided
+  onPlaceOrder?: (shipping: {
+    country: string;
+    shipping_name: string;
+    shipping_street: string;
+    shipping_city: string;
+    shipping_postal_code: string;
+  }, paymentMethod: 'card' | 'cod') => Promise<void> | void;
 }
 
 // Popup modal UI for picking a delivery address and payment method
@@ -42,6 +48,8 @@ function CheckoutModal({
   const [postalCode, setPostalCode] = useState('');
   // Switches the modal to the "Order placed" confirmation view after submit
   const [placed, setPlaced] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // Reset confirmation view when closing the modal
   const handleClose = useCallback(() => {
@@ -69,11 +77,26 @@ function CheckoutModal({
   // Save real order via onPlaceOrder when provided
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (onPlaceOrder) {
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      if (!onPlaceOrder) {
+        throw new Error('Please sign in before placing an order.');
+      }
       const selected = savedAddresses.find((addr) => addr.id === selectedAddressId);
-      await onPlaceOrder(selected?.country || 'Morocco');
+      await onPlaceOrder({
+        country: selected?.country || 'Morocco',
+        shipping_name: user?.name || 'Customer',
+        shipping_street: selected?.street || street,
+        shipping_city: selected?.city || city,
+        shipping_postal_code: selected?.postalCode || postalCode,
+      }, paymentMethod);
+      setPlaced(true);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not place your order.');
+    } finally {
+      setSubmitting(false);
     }
-    setPlaced(true);
   }
 
   return (
@@ -104,13 +127,13 @@ function CheckoutModal({
           </button>
         </div>
 
-        {/* Show confirmation screen preview after submit, otherwise show checkout form */}
+        {/* Show confirmation after the backend accepts the order */}
         {placed ? (
           <div className="py-8 text-center">
             <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
-            <h4 className="mt-3 text-lg font-bold text-gray-900">Checkout preview complete</h4>
+            <h4 className="mt-3 text-lg font-bold text-gray-900">Order placed successfully</h4>
             <p className="mt-1 text-xs text-gray-500">
-              Order placement will be handled by the backend API.
+              Your order is saved and will be processed by the store.
             </p>
             <button
               type="button"
@@ -281,8 +304,14 @@ function CheckoutModal({
             {/* Info note */}
             <div className="flex items-center gap-2 text-[11px] text-gray-500">
               <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
-              <span>UI preview only — orders will be submitted to the backend.</span>
+              <span>Your payment and order details are submitted securely to Nexora.</span>
             </div>
+
+            {submitError && (
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {submitError}
+              </p>
+            )}
 
             {/* Cancel and Place Order buttons */}
             <div className="flex gap-3">
@@ -295,9 +324,10 @@ function CheckoutModal({
               </button>
               <button
                 type="submit"
+                disabled={submitting}
                 className="flex-1 cursor-pointer rounded-xl bg-primary px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
               >
-                Place order
+                {submitting ? 'Placing order...' : 'Place order'}
               </button>
             </div>
           </form>

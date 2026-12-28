@@ -150,7 +150,9 @@ function Account() {
       }
       setBackendAddresses(await fetchAddresses());
     } catch (error) {
-      setAddressNotice(error instanceof Error ? error.message : 'Could not save address.');
+      const message = error instanceof Error ? error.message : 'Could not save address.';
+      setAddressNotice(message);
+      throw new Error(message);
     }
   }
 
@@ -390,7 +392,6 @@ function Account() {
           addressToEdit={editingAddress}
           onClose={() => setModalOpen(false)}
           onSave={isDemo ? undefined : handleSaveAddress}
-          onSubmitPreview={isDemo ? () => setAddressNotice('Demo addresses are read-only.') : undefined}
         />
       )}
     </div>

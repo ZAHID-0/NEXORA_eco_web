@@ -27,6 +27,24 @@ export function notifyAuthUpdated(): void {
   notifyAuthChange();
 }
 
+export class ApiError extends Error {
+  status: number;
+  errors: Record<string, string[]>;
+
+  constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = errors;
+  }
+
+  get fieldErrors(): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(this.errors).map(([field, messages]) => [field, messages[0] ?? 'Invalid value.']),
+    );
+  }
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAuthToken();
   const headers: Record<string, string> = {
@@ -45,21 +63,34 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   });
 
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
+    let message = 'The request could not be completed.';
+    let errors: Record<string, string[]> = {};
     try {
       const errorData = (await response.json()) as {
         message?: string;
         errorMsg?: string;
         errors?: Record<string, string[]>;
       };
-      message = errorData.message
+      errors = errorData.errors ?? {};
+      const validationMessage = Object.values(errors).flat()[0];
+      message = validationMessage
         ?? errorData.errorMsg
-        ?? Object.values(errorData.errors ?? {}).flat()[0]
-        ?? message;
+        ?? (errorData.message && !/sql|exception|stack trace/i.test(errorData.message)
+          ? errorData.message
+          : 'The request could not be completed.');
     } catch {
-      // Keep fallback status message.
+      if (response.status === 401) message = 'Please sign in again.';
+      else if (response.status === 403) message = 'You do not have permission to perform this action.';
+      else if (response.status === 404) message = 'The requested information was not found.';
+      else if (response.status === 409) message = 'This item already exists or conflicts with another action.';
+      else if (response.status >= 500) message = 'The server is temporarily unavailable. Please try again.';
     }
-    throw new Error(message);
+
+    if (response.status === 401) {
+      clearAuthToken();
+    }
+
+    throw new ApiError(response.status, message, errors);
   }
 
   return response.json() as Promise<T>;

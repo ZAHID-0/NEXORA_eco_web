@@ -12,17 +12,38 @@ export function fetchBackendOrders(): Promise<BackendOrder[]> {
 }
 
 export function createBackendOrder(payload: {
-  subtotal: number;
+  store_id: number;
   shipping_fee: number;
-  total: number;
   country: string;
-  status?: string;
-  tracking_number?: string;
-  items?: CreateOrderItemInput[];
+  shipping_name?: string;
+  shipping_street?: string;
+  shipping_city?: string;
+  shipping_postal_code?: string;
+  items: Array<{ product_variant_id: number; quantity: number }>;
   clear_bag?: boolean;
 }): Promise<BackendOrder> {
   return apiRequest<BackendOrder>('/api/orders', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export function createBackendPayment(
+  orderId: number,
+  payload: { provider: 'card' | 'cod'; amount: number; currency?: string },
+): Promise<{ payment: unknown }> {
+  return apiRequest<{ payment: unknown }>(`/api/orders/${orderId}/payments`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateBackendOrderStatus(
+  orderId: number,
+  status: 'processing' | 'shipped' | 'completed' | 'cancelled',
+): Promise<BackendOrder> {
+  return apiRequest<BackendOrder>(`/api/orders/${orderId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
   });
 }

@@ -16,6 +16,10 @@ class Order extends Model
         'shipping_fee',
         'total',
         'country',
+        'shipping_name',
+        'shipping_street',
+        'shipping_city',
+        'shipping_postal_code',
         'status',
         'tracking_number',
     ];

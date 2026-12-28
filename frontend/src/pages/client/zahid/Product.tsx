@@ -9,8 +9,10 @@ import { MarketplacePage, ProductGrid } from '../../../components/zahid/common/Z
 import RatingStars from '../../../components/zahid/common/RatingStars';
 import { fetchBackendProduct, fetchBackendStoreProducts } from '../../../services/oussama/productService';
 import { fetchBackendStore } from '../../../services/manal/storeService';
+import { createBackendReview, fetchBackendReviews } from '../../../services/manal/reviewService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { Product as ProductType, Store } from '../../../types/zahid';
+import type { BackendReview } from '../../../services/manal/reviewService';
 
 function ProductPage() {
   const { products: demoProducts, stores: demoStores } = useDemoData();
@@ -23,6 +25,7 @@ function ProductPage() {
     store: Store | null;
     related: ProductType[];
   } | null>(null);
+  const [backendReviews, setBackendReviews] = useState<BackendReview[]>([]);
 
   useEffect(() => {
     if (isDemo || !productId) return;
@@ -47,6 +50,20 @@ function ProductPage() {
     return () => { active = false; };
   }, [isDemo, productId]);
 
+  useEffect(() => {
+    if (isDemo || !productId) return;
+    let active = true;
+    fetchBackendReviews(productId)
+      .then((reviews) => {
+        if (!active) return;
+        setBackendReviews(reviews);
+      })
+      .catch(() => {
+        if (active) setBackendReviews([]);
+      });
+    return () => { active = false; };
+  }, [isDemo, productId]);
+
   const loadingProduct = !isDemo && Boolean(productId) && backendState?.productId !== productId;
   const product = isDemo
     ? (productId ? demoProducts.find((entry) => entry.id === productId) : demoProducts[0])
@@ -62,9 +79,6 @@ function ProductPage() {
     favoriteProductIds,
     toggleFavorite,
     addToCart,
-    getProductRating,
-    rateProduct,
-    ratingError,
   } = useMarketplace();
   const [selectedColorDraft, setSelectedColorDraft] = useState<{ productId: string; color: string } | null>(null);
   const selectedColor = selectedColorDraft && selectedColorDraft.productId === product?.id
@@ -75,7 +89,13 @@ function ProductPage() {
   const [ratingMessage, setRatingMessage] = useState('');
   const isFavorite = product ? favoriteProductIds.includes(product.id) : false;
   const productRating = product
-    ? getProductRating(product.id, product.rating ?? 0, product.ratingCount ?? 0)
+    ? {
+      rating: backendReviews.length
+        ? backendReviews.reduce((sum, review) => sum + Number(review.rating), 0) / backendReviews.length
+        : (product.rating ?? 0),
+      ratingCount: backendReviews.length || (product.ratingCount ?? 0),
+      userRating: null,
+    }
     : null;
   const discount = product?.oldPrice
     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
@@ -109,12 +129,18 @@ function ProductPage() {
     window.setTimeout(() => setAdded(false), 1500);
   }
 
-  function handleRateProduct(rating: number) {
+  async function handleRateProduct(rating: number) {
     if (!product) return;
-    if (rateProduct(product.id, rating)) {
-      setRatingMessage('Thanks! Your rating is saved on this device.');
-    } else {
-      setRatingMessage('');
+    if (isDemo) {
+      setRatingMessage('Sign in to submit a review.');
+      return;
+    }
+    try {
+      await createBackendReview(product.id, { rating });
+      setRatingMessage('Thanks! Your review was saved.');
+      setBackendReviews(await fetchBackendReviews(product.id));
+    } catch (error) {
+      setRatingMessage(error instanceof Error ? error.message : 'Could not save your review.');
     }
   }
 
@@ -167,8 +193,8 @@ function ProductPage() {
                   size={22}
                 />
               </div>
-              <p aria-live="polite" className={`mt-2 text-xs ${ratingError ? 'text-rose-600' : 'text-gray-500'}`}>
-                {ratingError || ratingMessage || 'Your rating is saved on this device. You can change it anytime.'}
+              <p aria-live="polite" className={`mt-2 text-xs ${ratingMessage.includes('Could') || ratingMessage.includes('Sign') ? 'text-rose-600' : 'text-gray-500'}`}>
+                {ratingMessage || 'Choose a rating to review this product.'}
               </p>
             </div>
           )}

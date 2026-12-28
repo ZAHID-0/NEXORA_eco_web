@@ -258,12 +258,20 @@ class BackendQaTest extends TestCase
             ],
             'shipping_fee' => 25,
             'country' => 'Morocco',
+            'shipping_name' => 'QA Shopper',
+            'shipping_street' => '1 Test Street',
+            'shipping_city' => 'Casablanca',
+            'shipping_postal_code' => '20000',
         ]);
         $response->assertCreated();
         $this->assertDatabaseHas('orders', [
             'user_id' => $user->id,
             'store_id' => $store->Id_stores,
             'country' => 'Morocco',
+            'shipping_name' => 'QA Shopper',
+            'shipping_street' => '1 Test Street',
+            'shipping_city' => 'Casablanca',
+            'shipping_postal_code' => '20000',
         ]);
         $this->assertDatabaseHas('order_items', [
             'product_variant_id' => $variant->id,

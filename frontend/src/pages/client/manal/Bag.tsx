@@ -11,7 +11,8 @@ import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import Footer from '../../../layouts/Footer';
 import { fetchAddresses } from '../../../services/oussama/addressService';
-import { createBackendOrder } from '../../../services/zahid/orderService';
+import { createBackendOrder, createBackendPayment } from '../../../services/zahid/orderService';
+import { apiRequest } from '../../../services/zahid/api';
 import { fetchBackendProducts } from '../../../services/oussama/productService';
 import { fetchBackendStores } from '../../../services/manal/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
@@ -359,19 +360,64 @@ function Bag() {
           itemsSubtotal={subtotal}
           shippingFee={shipping}
           estimatedTotal={total}
-          onPlaceOrder={!isDemo && authUser ? async (country) => {
-            await createBackendOrder({
-              subtotal,
-              shipping_fee: shipping,
-              total,
-              country,
-              items: bagItems.map((item) => ({
-                product_id: Number(item.productId),
-                quantity: item.quantity,
-                total: item.price * item.quantity,
-              })),
-              clear_bag: true,
-            });
+          onPlaceOrder={!isDemo && authUser ? async (
+            shippingDetails: {
+              country: string;
+              shipping_name: string;
+              shipping_street: string;
+              shipping_city: string;
+              shipping_postal_code: string;
+            },
+            paymentMethod: 'card' | 'cod',
+          ) => {
+            const grouped = new Map<string, CartItem[]>();
+            for (const item of bagItems) {
+              const storeItems = grouped.get(item.storeId) ?? [];
+              storeItems.push(item);
+              grouped.set(item.storeId, storeItems);
+            }
+
+            let remainingShipping = shipping;
+            for (const [storeId, storeItems] of grouped) {
+              const resolvedItems = await Promise.all(storeItems.map(async (item) => {
+                const data = await apiRequest<{
+                  selectedProduct: {
+                    variants?: Array<{ id: number; option_name: string; option_value: string }>;
+                  };
+                }>(`/api/products/${Number(item.productId)}`);
+                const variants = data.selectedProduct.variants ?? [];
+                const variant = item.variant
+                  ? variants.find((candidate) =>
+                    candidate.option_name === 'color' &&
+                    candidate.option_value === item.variant
+                  ) ?? variants[0]
+                  : variants[0];
+                if (!variant) throw new Error(`No variant is available for ${item.name}.`);
+                return {
+                  product_variant_id: variant.id,
+                  quantity: item.quantity,
+                };
+              }));
+
+              const storeShipping = remainingShipping;
+              remainingShipping = 0;
+              const order = await createBackendOrder({
+                store_id: Number(storeId),
+                shipping_fee: storeShipping,
+                    country: shippingDetails.country,
+                    shipping_name: shippingDetails.shipping_name,
+                    shipping_street: shippingDetails.shipping_street,
+                    shipping_city: shippingDetails.shipping_city,
+                    shipping_postal_code: shippingDetails.shipping_postal_code,
+                items: resolvedItems,
+                clear_bag: true,
+              });
+              await createBackendPayment(order.id, {
+                provider: paymentMethod,
+                amount: Number(order.total),
+                currency: 'MAD',
+              });
+            }
             for (const item of bagItems) {
               removeFromCart(item.productId, item.variant);
             }
