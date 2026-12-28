@@ -9,7 +9,6 @@ import {
   addBagItem,
   fetchBagItems,
   removeBagItem,
-  updateBagItem,
 } from '../../services/zahid/bagService';
 import { fetchLikedProductIds, toggleBackendProductLike } from '../../services/oussama/likeService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
@@ -211,8 +210,8 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
       : item));
 
     if (isRealShopper) {
-      const bagId = bagIdMapRef.current.get(lineKey(productId, variant));
-      if (bagId) void updateBagItem(bagId, safeQty).catch(() => {});
+      // The backend bag stores variants, not quantities.
+      void bagIdMapRef.current;
     }
   }
 

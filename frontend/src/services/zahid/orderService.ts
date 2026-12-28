@@ -12,16 +12,23 @@ export function fetchBackendOrders(): Promise<BackendOrder[]> {
 }
 
 export function createBackendOrder(payload: {
-  subtotal: number;
+  store_id: number;
   shipping_fee: number;
-  total: number;
   country: string;
-  status?: string;
-  tracking_number?: string;
-  items?: CreateOrderItemInput[];
+  items: Array<{ product_variant_id: number; quantity: number }>;
   clear_bag?: boolean;
 }): Promise<BackendOrder> {
   return apiRequest<BackendOrder>('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createBackendPayment(
+  orderId: number,
+  payload: { provider: 'card' | 'cod'; amount: number; currency?: string },
+): Promise<{ payment: unknown }> {
+  return apiRequest<{ payment: unknown }>(`/api/orders/${orderId}/payments`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });

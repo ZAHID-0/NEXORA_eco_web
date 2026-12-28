@@ -14,7 +14,7 @@ interface CheckoutModalProps {
   itemsSubtotal: number; // Sum of item prices before shipping
   shippingFee: number; // Shipping cost
   estimatedTotal: number; // Subtotal + shippingFee
-  onPlaceOrder?: (country: string) => Promise<void> | void; // Saves order to backend when provided
+  onPlaceOrder?: (country: string, paymentMethod: 'card' | 'cod') => Promise<void> | void;
 }
 
 // Popup modal UI for picking a delivery address and payment method
@@ -71,7 +71,7 @@ function CheckoutModal({
     event.preventDefault();
     if (onPlaceOrder) {
       const selected = savedAddresses.find((addr) => addr.id === selectedAddressId);
-      await onPlaceOrder(selected?.country || 'Morocco');
+      await onPlaceOrder(selected?.country || 'Morocco', paymentMethod);
     }
     setPlaced(true);
   }
