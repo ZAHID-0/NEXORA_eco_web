@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
             $table->string('option_name')->default('color');
             $table->string('option_value');
-            $table->integer('stock')->nullable();
+            $table->integer('stock')->default(0);
             $table->timestamps();
         });
     }

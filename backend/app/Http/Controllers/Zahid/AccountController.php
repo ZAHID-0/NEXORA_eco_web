@@ -7,16 +7,12 @@ use Illuminate\Http\Request;
 
 class AccountController extends Controller
 {
-    private function formatUser($user): array
+    public function show(Request $request)
     {
+        $user = $request->user();
         $role = $user->seller()->exists() ? 'seller' : 'shopper';
 
         return array_merge($user->toArray(), ['role' => $role]);
-    }
-
-    public function show(Request $request)
-    {
-        return $this->formatUser($request->user());
     }
 
     public function update(Request $request)
@@ -29,14 +25,12 @@ class AccountController extends Controller
             'avatar_url' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
+        $user->fill($validated);
         $user->phone = $validated['phone'] ?? null;
-        if (array_key_exists('avatar_url', $validated)) {
-            $user->avatar_url = $validated['avatar_url'];
-        }
         $user->save();
 
-        return $this->formatUser($user);
+        $role = $user->seller()->exists() ? 'seller' : 'shopper';
+
+        return array_merge($user->toArray(), ['role' => $role]);
     }
 }

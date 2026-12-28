@@ -2,7 +2,7 @@
 
 namespace App\Models\Zahid;
 
-use App\Models\Oussama\Product;
+use App\Models\Oussama\ProductVariant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,25 +14,16 @@ class BagItem extends Model
 
     protected $fillable = [
         'user_id',
-        'product_id',
-        'variant',
-        'quantity',
+        'product_variant_id',
     ];
 
-    protected function casts(): array
+    public function shopper()
     {
-        return [
-            'quantity' => 'integer',
-        ];
+        return $this->belongsTo(Shopper::class, 'user_id', 'user_id');
     }
 
-    public function user()
+    public function productVariant()
     {
-        return $this->belongsTo(User::class, 'user_id');
-    }
-
-    public function product()
-    {
-        return $this->belongsTo(Product::class, 'product_id');
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
 }

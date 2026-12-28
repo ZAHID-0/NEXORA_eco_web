@@ -5,6 +5,7 @@ namespace App\Models\Oussama;
 use App\Models\Zahid\Order;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
@@ -17,6 +18,7 @@ class OrderItem extends Model
         'product_id',
         'product_variant_id',
         'quantity',
+        'unit_price',
         'total',
     ];
 
@@ -24,21 +26,22 @@ class OrderItem extends Model
     {
         return [
             'quantity' => 'integer',
+            'unit_price' => 'decimal:2',
             'total' => 'decimal:2',
         ];
     }
 
-    public function order()
+    public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class, 'order_id');
     }
 
-    public function product()
+    public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'product_id');
     }
 
-    public function variant()
+    public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }

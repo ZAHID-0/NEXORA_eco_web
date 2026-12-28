@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Manal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Manal\Review;
+use App\Models\Oussama\Product;
+use App\Models\Zahid\Order;
 use Illuminate\Http\Request;
 
 class ReviewController extends Controller
@@ -16,18 +18,44 @@ class ReviewController extends Controller
 
     public function store(Request $request, $product)
     {
-        $request->validate([
+        $validated = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:2000',
         ]);
 
-        $review = new Review;
-        $review->rating = $request->input('rating');
-        $review->comment = $request->input('comment');
-        $review->Id_products = $product;
-        $review->Id_USER = $request->user()->id;
+        $selectedProduct = Product::find($product);
+        if (! $selectedProduct) {
+            return response()->json(['errorMsg' => 'Product not found'], 404);
+        }
 
-        $review->save();
+        $hasPurchased = Order::where('user_id', $request->user()->id)
+            ->where('status', 'completed')
+            ->whereHas('payments', function ($query) {
+                $query->where('status', 'paid');
+            })
+            ->whereHas('orderItems', function ($query) use ($selectedProduct) {
+                $query->where('product_id', $selectedProduct->id);
+            })
+            ->exists();
+
+        if (! $hasPurchased) {
+            return response()->json(['errorMsg' => 'You can review only purchased products'], 403);
+        }
+
+        $exists = Review::where('Id_USER', $request->user()->id)
+            ->where('Id_products', $selectedProduct->id)
+            ->exists();
+
+        if ($exists) {
+            return response()->json(['errorMsg' => 'You already reviewed this product'], 409);
+        }
+
+        $review = Review::create([
+            'rating' => $validated['rating'],
+            'comment' => $validated['comment'] ?? null,
+            'Id_products' => $product,
+            'Id_USER' => $request->user()->id,
+        ]);
         return response()->json(['successMsg' => 'Review added successfully', 'review' => $review], 201);
     }
 
@@ -39,18 +67,16 @@ class ReviewController extends Controller
             return response()->json(['errorMsg' => 'Review not found'], 404);
         }
 
-        if ($review->Id_USER !== $request->user()->id) {
+        if ((int) $review->Id_USER !== (int) $request->user()->id) {
             return response()->json(['errorMsg' => 'Unauthorized'], 403);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:2000',
         ]);
 
-        $review->rating = $request->input('rating');
-        $review->comment = $request->input('comment');
-
+        $review->fill($validated);
         $review->save();
         return response()->json(['successMsg' => 'Review updated successfully', 'review' => $review]);
     }
@@ -63,7 +89,7 @@ class ReviewController extends Controller
             return response()->json(['errorMsg' => 'Review not found'], 404);
         }
 
-        if ($review->Id_USER !== $request->user()->id) {
+        if ((int) $review->Id_USER !== (int) $request->user()->id) {
             return response()->json(['errorMsg' => 'Unauthorized'], 403);
         }
 

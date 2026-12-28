@@ -1,0 +1,585 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Manal\Category;
+use App\Models\Manal\Review;
+use App\Models\Manal\Seller;
+use App\Models\Manal\Store;
+use App\Models\Oussama\Address;
+use App\Models\Oussama\OrderItem;
+use App\Models\Oussama\Payment;
+use App\Models\Oussama\Product;
+use App\Models\Oussama\ProductVariant;
+use App\Models\Zahid\BagItem;
+use App\Models\Zahid\Conversation;
+use App\Models\Zahid\Order;
+use App\Models\Zahid\Shopper;
+use App\Models\Zahid\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class BackendQaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_registration_login_profile_logout_and_password_hashing(): void
+    {
+        $register = $this->postJson('/api/register', [
+            'name' => 'QA Shopper',
+            'email' => 'qa@example.test',
+            'password' => 'password123',
+            'phone' => '0600000000',
+            'role' => 'shopper',
+        ]);
+
+        $register->assertCreated()->assertJsonStructure(['user', 'token']);
+        $user = User::where('email', 'qa@example.test')->firstOrFail();
+        $this->assertTrue(Hash::check('password123', $user->password));
+        $this->assertTrue(Shopper::where('user_id', $user->id)->exists());
+
+        $login = $this->postJson('/api/login', [
+            'email' => 'qa@example.test',
+            'password' => 'password123',
+        ]);
+        $login->assertOk()->assertJsonStructure(['token', 'user']);
+
+        Sanctum::actingAs($user);
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('email', 'qa@example.test');
+        $this->postJson('/api/logout')->assertOk();
+    }
+
+    public function test_invalid_login_and_missing_auth_are_rejected(): void
+    {
+        $this->postJson('/api/login', [
+            'email' => 'missing@example.test',
+            'password' => 'password123',
+        ])->assertUnauthorized();
+
+        $this->getJson('/api/me')->assertUnauthorized();
+    }
+
+    public function test_seller_registration_and_shopper_authorization_rules(): void
+    {
+        $response = $this->postJson('/api/register', [
+            'name' => 'QA Seller',
+            'email' => 'seller@example.test',
+            'password' => 'password123',
+            'role' => 'seller',
+        ]);
+        $response->assertCreated();
+
+        $sellerUser = User::where('email', 'seller@example.test')->firstOrFail();
+        $this->assertTrue(Seller::where('user_id', $sellerUser->id)->exists());
+
+        Sanctum::actingAs($sellerUser);
+        $this->postJson('/api/categories', [
+            'name' => 'Electronics',
+            'slug' => 'electronics',
+            'category_type' => 'general',
+        ])->assertCreated();
+
+        $shopper = $this->createShopper('shopper@example.test');
+        Sanctum::actingAs($shopper);
+        $this->postJson('/api/categories', [
+            'name' => 'Other',
+            'slug' => 'other',
+            'category_type' => 'general',
+        ], )->assertForbidden();
+    }
+
+    public function test_addresses_are_user_scoped_and_default_address_is_managed(): void
+    {
+        $user = $this->createShopper('address@example.test');
+        Sanctum::actingAs($user);
+
+        $first = $this->postJson('/api/addresses', [
+            'label' => 'Home',
+            'street' => '1 Test Street',
+            'city' => 'Casablanca',
+            'country' => 'Morocco',
+        ]);
+        $first->assertCreated()->assertJsonPath('address.is_default', true);
+
+        $second = $this->postJson('/api/addresses', [
+            'label' => 'Work',
+            'street' => '2 Test Street',
+            'city' => 'Rabat',
+            'is_default' => true,
+        ]);
+        $second->assertCreated()->assertJsonPath('address.is_default', true);
+        $this->assertDatabaseHas('addresses', [
+            'id' => $first->json('address.id'),
+            'is_default' => false,
+        ]);
+
+        $other = $this->createShopper('other-address@example.test');
+        Sanctum::actingAs($other);
+        $this->putJson('/api/addresses/'.$first->json('address.id'), [
+            'label' => 'Stolen',
+        ])->assertNotFound();
+    }
+
+    public function test_relationship_methods_return_expected_records(): void
+    {
+        $user = $this->createShopper('relations@example.test');
+        $shopper = $user->shopper()->firstOrFail();
+
+        $category = Category::create([
+            'name' => 'Shoes',
+            'slug' => 'shoes',
+            'category_type' => 'general',
+        ]);
+        $store = Store::create([
+            'name' => 'Relation Store',
+            'slug' => 'relation-store',
+            'city' => 'Casablanca',
+        ]);
+        $store->categories()->attach($category->Id_categories);
+
+        $product = Product::create([
+            'Id_stores' => $store->Id_stores,
+            'Id_categories' => $category->Id_categories,
+            'name' => 'Sneaker',
+            'price' => 500,
+            'stock' => 20,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'option_name' => 'color',
+            'option_value' => 'Blue',
+            'stock' => 5,
+        ]);
+
+        $address = Address::create([
+            'user_id' => $user->id,
+            'label' => 'Home',
+            'street' => 'Street',
+            'city' => 'City',
+            'is_default' => true,
+        ]);
+        $conversation = Conversation::create([
+            'user_id' => $user->id,
+            'title' => 'Help',
+        ]);
+        $bag = BagItem::create([
+            'user_id' => $user->id,
+            'product_variant_id' => $variant->id,
+        ]);
+
+        $this->assertTrue($shopper->user->is($user));
+        $this->assertTrue($shopper->addresses->contains($address));
+        $this->assertTrue($shopper->conversations->contains($conversation));
+        $this->assertTrue($shopper->bagItems->contains($bag));
+        $this->assertTrue($bag->productVariant->is($variant));
+        $this->assertTrue($variant->product->is($product));
+        $this->assertTrue($product->store->is($store));
+        $this->assertTrue($store->categories->contains($category));
+        $this->assertTrue($store->products->contains($product));
+        $this->assertTrue($product->variants->contains($variant));
+
+        $this->assertFalse(class_exists('App\\Models\\Client'));
+        $this->assertFalse(class_exists('App\\Models\\City'));
+    }
+
+    public function test_likes_reference_products_and_prevent_duplicates(): void
+    {
+        $user = $this->createShopper('like@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/products/'.$product->id.'/like')
+            ->assertCreated()
+            ->assertJsonPath('liked', true);
+        $this->postJson('/api/products/'.$product->id.'/like')
+            ->assertOk();
+        $this->assertDatabaseCount('product_likes', 1);
+
+        $this->getJson('/api/likes')
+            ->assertOk()
+            ->assertJsonPath('likedProductIds.0', (string) $product->id);
+        $this->deleteJson('/api/products/'.$product->id.'/like')->assertOk();
+        $this->assertDatabaseCount('product_likes', 0);
+    }
+
+    public function test_follows_reference_stores_and_prevent_duplicates(): void
+    {
+        $user = $this->createShopper('follow@example.test');
+        $store = $this->createStoreAndOwner();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/stores/'.$store->Id_stores.'/follow')->assertCreated();
+        $this->postJson('/api/stores/'.$store->Id_stores.'/follow')->assertOk();
+        $this->assertDatabaseCount('store_follows', 1);
+        $this->deleteJson('/api/stores/'.$store->Id_stores.'/follow')->assertOk();
+        $this->assertDatabaseCount('store_follows', 0);
+    }
+
+    public function test_bag_uses_variants_prevents_duplicates_and_rejects_quantity(): void
+    {
+        $user = $this->createShopper('bag@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        $variant = $product->variants()->firstOrFail();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/bag', ['product_variant_id' => $variant->id])
+            ->assertCreated();
+        $this->postJson('/api/bag', ['product_variant_id' => $variant->id])
+            ->assertOk();
+        $this->assertDatabaseCount('bag_items', 1);
+        $this->assertDatabaseMissing('bag_items', ['product_id' => $product->id]);
+
+        $item = BagItem::firstOrFail();
+        $this->putJson('/api/bag/'.$item->id, ['quantity' => 2])->assertUnprocessable();
+        $this->deleteJson('/api/bag/'.$item->id)->assertOk();
+        $this->deleteJson('/api/bag')->assertOk();
+    }
+
+    public function test_checkout_is_validated_transactionally_and_updates_stock(): void
+    {
+        $user = $this->createShopper('checkout@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        $variant = $product->variants()->firstOrFail();
+        $variant->stock = 3;
+        $variant->save();
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/orders', [
+            'store_id' => $store->Id_stores,
+            'items' => [
+                ['product_variant_id' => $variant->id, 'quantity' => 2],
+            ],
+            'shipping_fee' => 25,
+            'country' => 'Morocco',
+        ]);
+        $response->assertCreated();
+        $this->assertDatabaseHas('orders', [
+            'user_id' => $user->id,
+            'store_id' => $store->Id_stores,
+            'country' => 'Morocco',
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'product_variant_id' => $variant->id,
+            'quantity' => 2,
+            'unit_price' => 100,
+        ]);
+        $this->assertDatabaseHas('product_variants', ['id' => $variant->id, 'stock' => 1]);
+
+        $this->postJson('/api/orders', [
+            'store_id' => $store->Id_stores,
+            'items' => [['product_variant_id' => $variant->id, 'quantity' => 2]],
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_checkout_rejects_empty_cross_store_and_invalid_variant_requests(): void
+    {
+        $user = $this->createShopper('checkout-errors@example.test');
+        $store = $this->createStoreAndOwner();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/orders', [
+            'store_id' => $store->Id_stores,
+            'items' => [],
+        ], )->assertUnprocessable();
+
+        $otherStore = $this->createStoreAndOwner('other-store@example.test');
+        $product = $this->createProduct($otherStore);
+        $variant = $product->variants()->firstOrFail();
+
+        $this->postJson('/api/orders', [
+            'store_id' => $store->Id_stores,
+            'items' => [['product_variant_id' => $variant->id, 'quantity' => 1]],
+        ], )->assertUnprocessable();
+    }
+
+    public function test_reviews_require_purchase_and_prevent_duplicates(): void
+    {
+        $user = $this->createShopper('review@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/products/'.$product->id.'/reviews', [
+            'rating' => 5,
+            'comment' => 'Great',
+        ])->assertForbidden();
+
+        $order = Order::create([
+            'user_id' => $user->id,
+            'store_id' => $store->Id_stores,
+            'subtotal' => 100,
+            'shipping_fee' => 0,
+            'total' => 100,
+            'country' => 'Morocco',
+            'status' => 'completed',
+        ]);
+        Payment::create([
+            'order_id' => $order->id,
+            'provider' => 'test',
+            'amount' => 100,
+            'currency' => 'MAD',
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+        $variant = $product->variants()->firstOrFail();
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 100,
+            'total' => 100,
+        ]);
+
+        $this->postJson('/api/products/'.$product->id.'/reviews', [
+            'rating' => 5,
+            'comment' => 'Great',
+        ])->assertCreated();
+        $this->postJson('/api/products/'.$product->id.'/reviews', [
+            'rating' => 4,
+        ])->assertConflict();
+    }
+
+    public function test_payments_are_owner_scoped_and_match_order_total(): void
+    {
+        $user = $this->createShopper('payment@example.test');
+        $store = $this->createStoreAndOwner();
+        $order = Order::create([
+            'user_id' => $user->id,
+            'store_id' => $store->Id_stores,
+            'subtotal' => 100,
+            'shipping_fee' => 20,
+            'total' => 120,
+            'country' => 'Morocco',
+            'status' => 'processing',
+        ]);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/orders/'.$order->id.'/payments', [
+            'provider' => 'cod',
+            'amount' => 100,
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/orders/'.$order->id.'/payments', [
+            'provider' => 'cod',
+            'amount' => 120,
+        ])->assertCreated();
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'status' => 'pending',
+            'paid_at' => null,
+        ]);
+        $this->getJson('/api/orders/'.$order->id.'/payments')->assertOk();
+
+        $other = $this->createShopper('payment-other@example.test');
+        Sanctum::actingAs($other);
+        $this->getJson('/api/orders/'.$order->id.'/payments')->assertForbidden();
+    }
+
+    public function test_conversation_and_messages_are_scoped_to_user(): void
+    {
+        $user = $this->createShopper('chat@example.test');
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/conversation/open', ['title' => 'Support'])->assertSuccessful();
+        $this->postJson('/api/conversation/messages', [
+            'content' => 'Hello',
+            'role' => 'assistant',
+        ])->assertSuccessful();
+        $this->getJson('/api/conversation/messages')->assertOk();
+
+        $this->assertSame(1, Conversation::where('user_id', $user->id)->count());
+    }
+
+    public function test_store_and_product_mutations_require_ownership(): void
+    {
+        $sellerUser = User::create([
+            'name' => 'Store Seller',
+            'email' => 'store-seller@example.test',
+            'password' => 'password123',
+        ]);
+        $seller = Seller::create(['user_id' => $sellerUser->id]);
+        Sanctum::actingAs($sellerUser);
+
+        $storeResponse = $this->postJson('/api/stores', [
+            'name' => 'Owned Store',
+            'slug' => 'owned-store',
+            'city' => 'Casablanca',
+        ]);
+        $storeResponse->assertCreated();
+        $storeId = $storeResponse->json('store.Id_stores');
+
+        $productResponse = $this->postJson('/api/stores/'.$storeId.'/products', [
+            'name' => 'Owned Product',
+            'price' => 250,
+            'stock' => 8,
+            'colors' => ['Red', 'Blue'],
+        ]);
+        $productResponse->assertCreated();
+        $productId = $productResponse->json('product.id');
+        $this->assertSame(2, $productResponse->json('product.variants') ? count($productResponse->json('product.variants')) : 0);
+        $variantId = $productResponse->json('product.variants.0.id');
+        $this->putJson('/api/product-variants/'.$variantId.'/stock', [
+            'stock' => 12,
+        ])->assertOk();
+        $this->assertDatabaseHas('product_variants', ['id' => $variantId, 'stock' => 12]);
+
+        $other = $this->createShopper('store-other@example.test');
+        Sanctum::actingAs($other);
+        $this->putJson('/api/stores/'.$storeId, [
+            'name' => 'Hijacked',
+            'slug' => 'owned-store',
+            'city' => 'Rabat',
+        ])->assertForbidden();
+        $this->putJson('/api/stores/'.$storeId.'/products/'.$productId, [
+            'name' => 'Hijacked',
+        ])->assertForbidden();
+    }
+
+    public function test_delete_default_address_selects_another_default(): void
+    {
+        $user = $this->createShopper('default-address@example.test');
+        Sanctum::actingAs($user);
+
+        $first = $this->postJson('/api/addresses', [
+            'label' => 'First',
+            'street' => '1 Street',
+            'city' => 'Casablanca',
+        ])->assertCreated();
+        $second = $this->postJson('/api/addresses', [
+            'label' => 'Second',
+            'street' => '2 Street',
+            'city' => 'Rabat',
+            'is_default' => true,
+        ])->assertCreated();
+
+        $this->deleteJson('/api/addresses/'.$second->json('address.id'))->assertOk();
+        $this->assertDatabaseHas('addresses', [
+            'id' => $first->json('address.id'),
+            'is_default' => true,
+        ]);
+    }
+
+    public function test_seller_mutations_are_limited_to_the_authenticated_seller(): void
+    {
+        $sellerOne = $this->createSellerUser('seller-one@example.test');
+        $sellerTwo = $this->createSellerUser('seller-two@example.test');
+
+        Sanctum::actingAs($sellerOne);
+        $this->putJson('/api/sellers/'.$sellerTwo->seller->id, [
+            'user_id' => $sellerTwo->id,
+        ])->assertForbidden();
+        $this->deleteJson('/api/sellers/'.$sellerTwo->seller->id)->assertForbidden();
+
+        $this->putJson('/api/sellers/'.$sellerOne->seller->id, [
+            'user_id' => $sellerOne->id,
+        ])->assertOk();
+    }
+
+    public function test_default_address_cannot_be_disabled_and_store_seller_is_not_reassigned(): void
+    {
+        $sellerUser = $this->createSellerUser('store-security@example.test');
+        Sanctum::actingAs($sellerUser);
+
+        $storeResponse = $this->postJson('/api/stores', [
+            'name' => 'Security Store',
+            'slug' => 'security-store',
+            'city' => 'Casablanca',
+            'seller_id' => 999,
+        ]);
+        $storeResponse->assertCreated();
+        $store = Store::findOrFail($storeResponse->json('store.Id_stores'));
+        $this->assertSame((int) $sellerUser->seller->id, (int) $store->seller_id);
+
+        $shopper = $this->createShopper('address-security@example.test');
+        Sanctum::actingAs($shopper);
+        $addressResponse = $this->postJson('/api/addresses', [
+            'label' => 'Home',
+            'street' => '1 Security Street',
+            'city' => 'Casablanca',
+            'is_default' => false,
+        ]);
+        $addressResponse->assertCreated();
+        $this->assertDatabaseHas('addresses', [
+            'id' => $addressResponse->json('address.id'),
+            'is_default' => true,
+        ]);
+        $this->putJson('/api/addresses/'.$addressResponse->json('address.id'), [
+            'is_default' => false,
+        ])->assertOk();
+        $this->assertDatabaseHas('addresses', [
+            'id' => $addressResponse->json('address.id'),
+            'is_default' => true,
+        ]);
+    }
+
+    private function createSellerUser(string $email): User
+    {
+        $user = User::create([
+            'name' => 'QA Seller',
+            'email' => $email,
+            'password' => 'password123',
+            'is_active' => true,
+        ]);
+        Seller::create(['user_id' => $user->id]);
+        return $user;
+    }
+
+    private function createShopper(string $email): User
+    {
+        $user = User::create([
+            'name' => 'QA User',
+            'email' => $email,
+            'password' => 'password123',
+            'is_active' => true,
+        ]);
+        Shopper::create(['user_id' => $user->id]);
+        return $user;
+    }
+
+    private function createStoreAndOwner(?string $email = null): Store
+    {
+        $sellerUser = $email
+            ? User::create(['name' => 'Seller', 'email' => $email, 'password' => 'password123'])
+            : User::create(['name' => 'Seller', 'email' => 'store-owner@example.test', 'password' => 'password123']);
+        $seller = Seller::create(['user_id' => $sellerUser->id]);
+        $store = Store::create([
+            'seller_id' => $seller->id,
+            'name' => 'QA Store '.uniqid(),
+            'slug' => 'qa-store-'.uniqid(),
+            'city' => 'Casablanca',
+        ]);
+        DB::table('store_owners')->insert([
+            'Id_stores' => $store->Id_stores,
+            'user_id' => $sellerUser->id,
+            'created_at' => now(),
+        ]);
+        return $store;
+    }
+
+    private function createProduct(Store $store): Product
+    {
+        $product = Product::create([
+            'Id_stores' => $store->Id_stores,
+            'name' => 'QA Product',
+            'price' => 100,
+            'stock' => 10,
+            'status' => 'active',
+        ]);
+        ProductVariant::create([
+            'product_id' => $product->id,
+            'option_name' => 'color',
+            'option_value' => 'Black',
+            'stock' => 10,
+        ]);
+        return $product;
+    }
+}

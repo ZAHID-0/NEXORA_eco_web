@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->unsignedBigInteger('store_id');
             $table->decimal('subtotal', 12, 2);
             $table->decimal('shipping_fee', 12, 2)->default(0);
             $table->decimal('total', 12, 2);
@@ -18,6 +19,10 @@ return new class extends Migration
             $table->string('status')->default('processing');
             $table->string('tracking_number')->nullable();
             $table->timestamps();
+            $table->foreign('store_id')
+                ->references('Id_stores')
+                ->on('stores')
+                ->restrictOnDelete();
         });
     }
 

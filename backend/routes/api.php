@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Manal\CategoryController;
-use App\Http\Controllers\Manal\ImageSearchController;
+use App\Http\Controllers\Manal\BagController;
 use App\Http\Controllers\Manal\ReviewController;
 use App\Http\Controllers\Manal\SellerController;
 use App\Http\Controllers\Manal\StoreController;
@@ -15,11 +15,11 @@ use App\Http\Controllers\Oussama\StoreOwnerController;
 use App\Http\Controllers\Zahid\AccountController;
 use App\Http\Controllers\Zahid\AddressController;
 use App\Http\Controllers\Zahid\AuthController;
-use App\Http\Controllers\Zahid\BagController;
 use App\Http\Controllers\Zahid\ConversationController;
 use App\Http\Controllers\Zahid\LikeController;
 use App\Http\Controllers\Zahid\MessageController;
 use App\Http\Controllers\Zahid\OrderController;
+use App\Http\Controllers\Oussama\PaymentController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -36,17 +36,11 @@ Route::get('/sellers/{id}', [SellerController::class, 'show'])->name('seller.sho
 
 Route::get('/products/{product}/reviews', [ReviewController::class, 'index'])->name('review.index');
 
-// Public AI image search (links Id_USER when a Sanctum Bearer token is supplied)
-Route::post('/image-search', [ImageSearchController::class, 'search'])->name('imageSearch.search');
-
 // middleware because the user should be verified to have accesss
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
-
-    Route::get('/image-search/history', [ImageSearchController::class, 'history'])->name('imageSearch.history');
-    Route::delete('/image-search/{id}', [ImageSearchController::class, 'destroy'])->name('imageSearch.destroy');
 
     Route::post('/stores', [StoreController::class, 'store'])->name('store.store');
     Route::put('/stores/{id}', [StoreController::class, 'update'])->name('store.update');
@@ -69,6 +63,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/stores/{store}/products', [ProductController::class, 'store']);
     Route::put('/stores/{store}/products/{product}', [ProductController::class, 'update']);
     Route::delete('/stores/{store}/products/{product}', [ProductController::class, 'destroy']);
+    Route::put('/product-variants/{variant}/stock', [ProductController::class, 'updateVariantStock']);
 
     Route::post('/stores/{store}/follow', [StoreFollowController::class, 'store']);
     Route::delete('/stores/{store}/follow', [StoreFollowController::class, 'destroy']);
@@ -83,6 +78,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
     Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus']);
+    Route::get('/orders/{order}/payments', [PaymentController::class, 'index']);
+    Route::post('/orders/{order}/payments', [PaymentController::class, 'store']);
 
     Route::get('/addresses', [AddressController::class, 'index']);
     Route::post('/addresses', [AddressController::class, 'store']);
