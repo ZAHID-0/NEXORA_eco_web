@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CartLine,
   MarketplaceContextValue,
@@ -7,274 +7,245 @@ import type {
 } from '../../types/zahid';
 import {
   addBagItem,
+  clearBackendBag,
   fetchBagItems,
   removeBagItem,
 } from '../../services/zahid/bagService';
-import { fetchLikedProductIds, toggleBackendProductLike } from '../../services/oussama/likeService';
+import { setBackendProductLike } from '../../services/oussama/likeService';
 import { followStore, unfollowStore } from '../../services/oussama/followService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
+import { notifyRequestError, notifyUser } from '../../services/zahid/notifications';
+import { ApiError } from '../../services/zahid/api';
 import { MarketplaceContext } from './marketplaceContext';
 
-const PRODUCT_RATINGS_STORAGE_KEY = 'nexora-product-ratings';
-const CART_STORAGE_KEY = 'nexora-cart-items';
-const SAVED_STORAGE_KEY = 'nexora-saved-items';
-const FAVORITES_STORAGE_KEY = 'nexora-favorite-ids';
-const FOLLOWS_STORAGE_KEY = 'nexora-follow-ids';
-
-function loadJsonArray<T>(key: string): T[] {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as T[]) : [];
-  } catch {
-    return [];
-  }
+function sameCartLine(item: CartLine, productId: string, variant?: string, variantId?: string) {
+  return item.productId === productId
+    && (variantId ? item.variantId === variantId : (item.variant ?? '') === (variant ?? ''));
 }
 
-function saveJson(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
-function loadProductRatings(): { ratings: Record<string, number>; error: string | null } {
-  try {
-    const storedRatings = window.localStorage.getItem(PRODUCT_RATINGS_STORAGE_KEY);
-    if (!storedRatings) return { ratings: {}, error: null };
-
-    const parsed: unknown = JSON.parse(storedRatings);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('Saved product ratings have an invalid format.');
-    }
-
-    const ratings = Object.fromEntries(
-      Object.entries(parsed).filter((entry): entry is [string, number] =>
-        Number.isInteger(entry[1]) && entry[1] >= 1 && entry[1] <= 5,
-      ),
-    );
-    return { ratings, error: null };
-  } catch (error) {
-    console.error('Unable to load saved product ratings.', error);
-    return {
-      ratings: {},
-      error: 'Saved ratings could not be loaded from this browser.',
-    };
-  }
-}
-
-function sameCartLine(item: CartLine, productId: string, variant?: string) {
-  return item.productId === productId && (item.variant ?? '') === (variant ?? '');
-}
-
-function lineKey(productId: string, variant?: string): string {
-  return `${productId}::${variant ?? ''}`;
+function lineKey(productId: string, variant?: string, variantId?: string): string {
+  return `${productId}::${variantId ?? variant ?? ''}`;
 }
 
 export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
   const { user, isDemo } = useAuthUser();
   const isRealShopper = Boolean(user && !isDemo && user.role === 'shopper');
+  const userId = user?.id;
 
-  const [favoriteProductIds, setFavoriteProductIds] = useState<string[]>(() => loadJsonArray<string>(FAVORITES_STORAGE_KEY));
-  const [followedStoreIds, setFollowedStoreIds] = useState<string[]>(() => loadJsonArray<string>(FOLLOWS_STORAGE_KEY));
-  const [cartItems, setCartItems] = useState<CartLine[]>(() => loadJsonArray<CartLine>(CART_STORAGE_KEY));
-  const [savedItems, setSavedItems] = useState<CartLine[]>(() => loadJsonArray<CartLine>(SAVED_STORAGE_KEY));
-  const [initialRatings] = useState(loadProductRatings);
-  const [ratingsByProductId, setRatingsByProductId] = useState(initialRatings.ratings);
-  const [ratingError, setRatingError] = useState<string | null>(initialRatings.error);
+  const [favoriteProductIds, setFavoriteProductIds] = useState<string[]>([]);
+  const [favoriteOwnerId, setFavoriteOwnerId] = useState<number | null>(null);
+  const [followedStoreIds, setFollowedStoreIds] = useState<string[]>([]);
+  const [followOwnerId, setFollowOwnerId] = useState<number | null>(null);
+  const [cartItems, setCartItems] = useState<CartLine[]>([]);
+  const [bagOwnerId, setBagOwnerId] = useState<number | null>(null);
+  const [bagReloading, setBagReloading] = useState(false);
+  const [bagError, setBagError] = useState<string | null>(null);
+  const ratingsByProductId: Record<string, number> = {};
+  const ratingError: string | null = null;
   const bagIdMapRef = useRef<Map<string, number>>(new Map());
+  const currentFavoriteIds = isRealShopper && favoriteOwnerId === userId ? favoriteProductIds : [];
+  const currentFollowedStoreIds = isRealShopper && followOwnerId === userId ? followedStoreIds : [];
 
-  useEffect(() => { saveJson(CART_STORAGE_KEY, cartItems); }, [cartItems]);
-  useEffect(() => { saveJson(SAVED_STORAGE_KEY, savedItems); }, [savedItems]);
-  useEffect(() => { saveJson(FAVORITES_STORAGE_KEY, favoriteProductIds); }, [favoriteProductIds]);
-  useEffect(() => { saveJson(FOLLOWS_STORAGE_KEY, followedStoreIds); }, [followedStoreIds]);
-
-  // Sync liked products & bag items from MySQL for signed-in real shoppers.
-  useEffect(() => {
-    if (!isRealShopper) return;
-    let active = true;
-
-    fetchLikedProductIds()
-      .then((ids) => {
-        if (active) setFavoriteProductIds(ids);
-      })
-      .catch(() => {
-        // Keep local likes if backend is unreachable.
+  function applyBagItems(items: Awaited<ReturnType<typeof fetchBagItems>>, ownerId: number) {
+      const map = new Map<string, number>();
+      const lines: CartLine[] = items.map((item) => {
+        const variant = item.variant ?? undefined;
+        const variantId = String(item.product_variant_id);
+        map.set(lineKey(String(item.product_id), variant, variantId), item.id);
+        return {
+          productId: String(item.product_id),
+          quantity: 1,
+          variant,
+          variantName: item.option_name,
+          variantId,
+        };
       });
+      bagIdMapRef.current = map;
+      setCartItems(lines);
+      setBagOwnerId(ownerId);
+  }
 
+  useEffect(() => {
+    if (!isRealShopper || userId === undefined) return undefined;
+
+    let active = true;
     fetchBagItems()
       .then((items) => {
         if (!active) return;
-        const map = new Map<string, number>();
-        const lines: CartLine[] = items.map((item) => {
-          const variant = item.variant ?? undefined;
-          map.set(lineKey(String(item.product_id), variant), item.id);
-          return {
-            productId: String(item.product_id),
-            quantity: item.quantity,
-            variant,
-          };
-        });
-        bagIdMapRef.current = map;
-        setCartItems(lines);
+        applyBagItems(items, userId);
+        setBagError(null);
       })
-      .catch(() => {
-        // Keep local bag if backend is unreachable.
+      .catch((error: unknown) => {
+        if (!active) return;
+        setBagOwnerId(userId);
+        setBagError(error instanceof ApiError
+          ? error.message
+          : 'Your shopping bag could not be loaded.');
       });
 
     return () => { active = false; };
-  }, [isRealShopper]);
+  }, [isRealShopper, userId]);
 
-  function rateProduct(productId: string, rating: number) {
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return false;
-
-    const updatedRatings = { ...ratingsByProductId, [productId]: rating };
+  const reloadBag = useCallback(async () => {
+    if (!isRealShopper || userId === undefined) return;
+    setBagReloading(true);
+    setBagError(null);
     try {
-      window.localStorage.setItem(PRODUCT_RATINGS_STORAGE_KEY, JSON.stringify(updatedRatings));
+      applyBagItems(await fetchBagItems(), userId);
     } catch (error) {
-      console.error('Unable to save product rating.', error);
-      setRatingError('Your rating could not be saved in this browser.');
-      return false;
+      const message = error instanceof ApiError
+        ? error.message
+        : 'Your shopping bag could not be loaded.';
+      setBagError(message);
+      notifyRequestError(error, message);
+    } finally {
+      setBagReloading(false);
     }
-
-    setRatingsByProductId(updatedRatings);
-    setRatingError(null);
-    return true;
-  }
+  }, [isRealShopper, userId]);
 
   function getProductRating(
-    productId: string,
     baseRating: number,
     baseRatingCount: number,
   ): ProductRatingDisplay {
-    const userRating = ratingsByProductId[productId] ?? null;
-    const ratingCount = baseRatingCount + (userRating === null ? 0 : 1);
-    const totalRating = baseRating * baseRatingCount + (userRating ?? 0);
-
     return {
-      rating: ratingCount > 0 ? totalRating / ratingCount : 0,
-      ratingCount,
-      userRating,
+      rating: baseRating,
+      ratingCount: baseRatingCount,
+      userRating: null,
     };
   }
 
-  function toggleFavorite(productId: string) {
-    const isFavorite = favoriteProductIds.includes(productId);
-    setFavoriteProductIds((current) => isFavorite
-      ? current.filter((id) => id !== productId)
-      : [...current, productId]);
-    if (!isFavorite && !cartItems.some((item) => item.productId === productId)) {
-      setSavedItems((current) => current.some((item) => item.productId === productId)
-        ? current
-        : [...current, { productId, quantity: 1 }]);
-    } else if (isFavorite) {
-      setSavedItems((current) => current.filter((item) => item.productId !== productId));
+  async function toggleFavorite(productId: string) {
+    const isFavorite = currentFavoriteIds.includes(productId);
+    if (!isRealShopper) {
+      notifyUser('Please sign in as a shopper to like products.');
+      return false;
     }
 
-    if (isRealShopper) {
-      void toggleBackendProductLike(productId).catch(() => {});
+    try {
+      await setBackendProductLike(productId, !isFavorite);
+    } catch (error) {
+      notifyRequestError(error, 'The product like could not be updated.');
+      return false;
+    }
+
+    setFavoriteOwnerId(userId ?? null);
+    setFavoriteProductIds((current) => favoriteOwnerId !== userId
+      ? [productId]
+      : isFavorite
+        ? current.filter((id) => id !== productId)
+        : [...current, productId]);
+    return true;
+  }
+
+  async function toggleFollow(storeId: string) {
+    const isFollowing = currentFollowedStoreIds.includes(storeId);
+    if (!isRealShopper) {
+      notifyUser('Please sign in as a shopper to follow stores.');
+      return false;
+    }
+    try {
+      await (isFollowing ? unfollowStore(storeId) : followStore(storeId));
+    } catch (error) {
+      notifyRequestError(error, 'The store follow could not be updated.');
+      return false;
+    }
+    setFollowOwnerId(userId ?? null);
+    setFollowedStoreIds((current) => followOwnerId !== userId
+      ? [storeId]
+      : isFollowing
+        ? current.filter((id) => id !== storeId)
+        : [...current, storeId]);
+    return true;
+  }
+
+  async function addToCart(
+    productId: string,
+    quantity = 1,
+    variant?: string,
+    selectedVariantId?: string,
+    variantName?: string,
+  ) {
+    void quantity;
+    if (!isRealShopper) {
+      notifyUser('Please sign in as a shopper to add products to your bag.');
+      return false;
+    }
+    if (Number.isNaN(Number(productId)) || !selectedVariantId) {
+      notifyUser('Select an available product option before adding it to your bag.');
+      return false;
+    }
+
+    try {
+      const saved = await addBagItem(selectedVariantId);
+      const variantId = String(saved.product_variant_id);
+      bagIdMapRef.current.set(lineKey(productId, saved.variant ?? variant, variantId), saved.id);
+      setCartItems((current) => current.some((item) =>
+        item.productId === productId && item.variantId === variantId,
+      ) ? current : [...current, {
+        productId,
+        quantity: 1,
+        variant: saved.variant ?? variant,
+        variantName: saved.option_name || variantName,
+        variantId,
+      }]);
+      setBagError(null);
+      return true;
+    } catch (error) {
+      notifyRequestError(error, 'The product could not be added to your bag.');
+      return false;
     }
   }
 
-  function toggleFollow(storeId: string) {
-    const isFollowing = followedStoreIds.includes(storeId);
-    setFollowedStoreIds((current) => isFollowing
-      ? current.filter((id) => id !== storeId)
-      : [...current, storeId]);
-    if (isRealShopper) {
-      void (isFollowing ? unfollowStore(storeId) : followStore(storeId)).catch(() => {
-        setFollowedStoreIds((current) => isFollowing
-          ? [...current, storeId]
-          : current.filter((id) => id !== storeId));
-      });
+  async function removeFromCart(productId: string, variant?: string, variantId?: string) {
+    const item = cartItems.find((line) => sameCartLine(line, productId, variant, variantId));
+    if (!item) return false;
+    const key = lineKey(productId, variant, item.variantId);
+    const bagId = bagIdMapRef.current.get(key);
+    if (!isRealShopper || !bagId) {
+      notifyUser('This bag item is not available on the server. Refresh your bag and try again.');
+      return false;
+    }
+
+    try {
+      await removeBagItem(bagId);
+      bagIdMapRef.current.delete(key);
+      setCartItems((current) => current.filter((line) =>
+        !sameCartLine(line, productId, variant, item.variantId),
+      ));
+      return true;
+    } catch (error) {
+      notifyRequestError(error, 'The item could not be removed from your bag.');
+      return false;
     }
   }
 
-  function addToCart(productId: string, quantity = 1, variant?: string) {
-    setCartItems((current) => {
-      const existing = current.find((item) => sameCartLine(item, productId, variant));
-      if (!existing) return [...current, { productId, quantity, variant }];
-
-      return current.map((item) => sameCartLine(item, productId, variant)
-        ? { ...item, quantity: item.quantity + quantity }
-        : item);
-    });
-    setSavedItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-
-    if (isRealShopper && !Number.isNaN(Number(productId))) {
-      void addBagItem(productId, quantity, variant)
-        .then((saved) => {
-          bagIdMapRef.current.set(lineKey(productId, variant), saved.id);
-        })
-        .catch(() => {});
+  async function clearCart() {
+    try {
+      await clearBackendBag();
+      bagIdMapRef.current.clear();
+      setCartItems([]);
+      setBagError(null);
+      return true;
+    } catch (error) {
+      notifyRequestError(error, 'Your bag could not be cleared.');
+      return false;
     }
-  }
-
-  function updateCartQuantity(productId: string, quantity: number, variant?: string) {
-    const safeQty = Math.max(1, quantity);
-    setCartItems((current) => current.map((item) => sameCartLine(item, productId, variant)
-      ? { ...item, quantity: safeQty }
-      : item));
-
-    if (isRealShopper) {
-      // The backend bag stores variants, not quantities.
-      void bagIdMapRef.current;
-    }
-  }
-
-  function removeFromCart(productId: string, variant?: string) {
-    setCartItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-
-    if (isRealShopper) {
-      const key = lineKey(productId, variant);
-      const bagId = bagIdMapRef.current.get(key);
-      if (bagId) {
-        bagIdMapRef.current.delete(key);
-        void removeBagItem(bagId).catch(() => {});
-      }
-    }
-  }
-
-  function saveForLater(productId: string, variant?: string) {
-    const itemToSave = cartItems.find((item) => sameCartLine(item, productId, variant));
-    if (!itemToSave) return;
-
-    removeFromCart(productId, variant);
-    setSavedItems((saved) => saved.some((item) => sameCartLine(item, productId, variant))
-      ? saved
-      : [...saved, itemToSave]);
-  }
-
-  function moveToCart(productId: string, variant?: string) {
-    const savedItem = savedItems.find((item) => sameCartLine(item, productId, variant));
-    if (!savedItem) return;
-
-    setSavedItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
-    addToCart(savedItem.productId, savedItem.quantity, savedItem.variant);
-  }
-
-  function removeSavedItem(productId: string, variant?: string) {
-    setSavedItems((current) => current.filter((item) => !sameCartLine(item, productId, variant)));
   }
 
   const value: MarketplaceContextValue = {
-    favoriteProductIds,
-    followedStoreIds,
-    cartItems,
-    savedItems,
+    favoriteProductIds: currentFavoriteIds,
+    followedStoreIds: currentFollowedStoreIds,
+    cartItems: isRealShopper && bagOwnerId === user?.id ? cartItems : [],
+    bagLoading: isRealShopper && bagOwnerId !== user?.id || bagReloading,
+    bagError: isRealShopper && bagOwnerId === user?.id ? bagError : null,
+    reloadBag,
     ratingsByProductId,
     ratingError,
     toggleFavorite,
     toggleFollow,
     addToCart,
-    updateCartQuantity,
     removeFromCart,
-    saveForLater,
-    moveToCart,
-    removeSavedItem,
-    rateProduct,
+    clearCart,
     getProductRating,
   };
 

@@ -10,11 +10,10 @@ export function mapBackendStoreToStore(raw: BackendStore): Store {
     name: raw.name,
     category: 'Independent store',
     city: raw.city,
-    description: raw.description || `Independent shop based in ${raw.city}.`,
+    description: raw.description ?? '',
     logo: raw.logo_url || storeLogoPlaceholder,
     banner: raw.banner_url || storeBannerDefault,
     visits: raw.visit_count ?? 0,
-    followers: 0,
     createdAt: raw.created_at ? raw.created_at.slice(0, 10) : undefined,
     shipping: shippingParts.length > 0 ? shippingParts.join(' · ') : undefined,
   };

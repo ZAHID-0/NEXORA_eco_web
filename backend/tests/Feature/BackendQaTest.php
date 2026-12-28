@@ -11,7 +11,7 @@ use App\Models\Oussama\OrderItem;
 use App\Models\Oussama\Payment;
 use App\Models\Oussama\Product;
 use App\Models\Oussama\ProductVariant;
-use App\Models\Zahid\BagItem;
+use App\Models\Manal\BagItem;
 use App\Models\Zahid\Conversation;
 use App\Models\Zahid\Order;
 use App\Models\Zahid\Shopper;
@@ -166,8 +166,9 @@ class BackendQaTest extends TestCase
             'user_id' => $user->id,
             'title' => 'Help',
         ]);
+        $shopper = Shopper::where('user_id', $user->id)->firstOrFail();
         $bag = BagItem::create([
-            'user_id' => $user->id,
+            'shopper_id' => $shopper->id,
             'product_variant_id' => $variant->id,
         ]);
 
@@ -175,7 +176,9 @@ class BackendQaTest extends TestCase
         $this->assertTrue($shopper->addresses->contains($address));
         $this->assertTrue($shopper->conversations->contains($conversation));
         $this->assertTrue($shopper->bagItems->contains($bag));
+        $this->assertTrue($bag->shopper->is($shopper));
         $this->assertTrue($bag->productVariant->is($variant));
+        $this->assertTrue($variant->bagItems->contains($bag));
         $this->assertTrue($variant->product->is($product));
         $this->assertTrue($product->store->is($store));
         $this->assertTrue($store->categories->contains($category));
@@ -233,6 +236,10 @@ class BackendQaTest extends TestCase
         $this->postJson('/api/bag', ['product_variant_id' => $variant->id])
             ->assertOk();
         $this->assertDatabaseCount('bag_items', 1);
+        $this->assertDatabaseHas('bag_items', [
+            'shopper_id' => $user->shopper->id,
+            'product_variant_id' => $variant->id,
+        ]);
         $this->assertDatabaseMissing('bag_items', ['product_id' => $product->id]);
 
         $item = BagItem::firstOrFail();

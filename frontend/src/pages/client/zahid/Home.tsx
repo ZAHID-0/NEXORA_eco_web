@@ -20,18 +20,28 @@ function Home() {
   const [backendProducts, setBackendProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Everything');
+  const [dataLoaded, setDataLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (isDemo) return;
     let active = true;
-    fetchBackendStores()
-      .then((rows) => { if (active) setBackendStores(rows); })
-      .catch(() => { if (active) setBackendStores([]); });
-    fetchBackendProducts()
-      .then((rows) => { if (active) setBackendProducts(rows); })
-      .catch(() => { if (active) setBackendProducts([]); });
+    Promise.all([fetchBackendStores(), fetchBackendProducts()])
+      .then(([stores, products]) => {
+        if (!active) return;
+        setBackendStores(stores);
+        setBackendProducts(products);
+        setLoadError('');
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Marketplace data could not be loaded.');
+      })
+      .finally(() => {
+        if (active) setDataLoaded(true);
+      });
     return () => { active = false; };
-  }, [isDemo]);
+  }, [isDemo, loadAttempt]);
 
   const stores = isDemo ? demoStores : backendStores;
   const products = isDemo ? demoProducts : backendProducts;
@@ -71,6 +81,19 @@ function Home() {
 
   return (
     <MarketplacePage>
+      {loadError && (
+        <div role="alert" className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => {
+            setDataLoaded(false);
+            setLoadError('');
+            setLoadAttempt((attempt) => attempt + 1);
+          }} className="font-semibold underline">Try again</button>
+        </div>
+      )}
+      {!dataLoaded && !isDemo && (
+        <p role="status" className="my-4 rounded-xl bg-white p-4 text-sm text-gray-500">Loading marketplace...</p>
+      )}
       <div className="my-6 flex min-h-72 overflow-hidden rounded-xl">
         <div className="flex w-full flex-col justify-center bg-primary-light px-8 py-9 sm:w-1/2">
           <h1 className="max-w-sm text-4xl font-bold text-gray-900">Find your next favorite thing.</h1>

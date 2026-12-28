@@ -39,6 +39,7 @@ function DashboardContent() {
     orders,
     customers,
     stats,
+    analyticsAvailable,
     goToPage,
     setEditingProduct,
     updateOrderStatus,
@@ -105,16 +106,22 @@ function DashboardContent() {
               <span className="text-xs font-bold uppercase tracking-widest text-primary">
                 Seller Dashboard
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.7rem] font-bold bg-green-100 text-green-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-600" />
-                Store Live
-              </span>
+              {store.id ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.7rem] font-bold bg-green-100 text-green-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                  Store Live
+                </span>
+              ) : (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.7rem] font-bold text-amber-800">
+                  Store setup required
+                </span>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1">
               Welcome back, {store.name}
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Here is how your shop is performing this month.
+              {analyticsAvailable ? 'Here is how your shop is performing this month.' : 'Manage products and orders. Sales and audience analytics are not available.'}
             </p>
           </div>
 
@@ -139,7 +146,7 @@ function DashboardContent() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {analyticsAvailable ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="Monthly Revenue"
             value={`${stats.kpis.revenue.value.toLocaleString()} Mad`}
@@ -168,9 +175,15 @@ function DashboardContent() {
             subtitle={`${lowStockCount} low-stock product(s)`}
             icon={<TrendingUp size={18} />}
           />
-        </div>
+        </div> : (
+          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            Analytics such as revenue, visitor counts, and conversion are not provided by the available backend services. The order list below remains available.
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {analyticsAvailable ? (
+            <>
           <div className="seller-card p-5 lg:col-span-2">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <div>
@@ -306,6 +319,12 @@ function DashboardContent() {
               View Detailed Statistics
             </button>
           </div>
+            </>
+          ) : (
+            <div className="seller-card p-5 text-sm text-gray-600 lg:col-span-3">
+              Revenue charts and store setup checklist are not available from the current backend.
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

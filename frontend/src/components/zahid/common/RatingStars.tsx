@@ -4,9 +4,10 @@ interface RatingStarsProps {
   value: number;
   onChange?: (rating: number) => void;
   size?: number;
+  disabled?: boolean;
 }
 
-function RatingStars({ value, onChange, size = 14 }: RatingStarsProps) {
+function RatingStars({ value, onChange, size = 14, disabled = false }: RatingStarsProps) {
   const stars = Array.from({ length: 5 }, (_, index) => {
     const rating = index + 1;
     const className = rating <= Math.round(value)
@@ -23,8 +24,9 @@ function RatingStars({ value, onChange, size = 14 }: RatingStarsProps) {
         type="button"
         aria-pressed={value === rating}
         aria-label={`${rating} ${rating === 1 ? 'star' : 'stars'}`}
+        disabled={disabled}
         onClick={() => onChange(rating)}
-        className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Star size={size} className={className} aria-hidden="true" />
       </button>

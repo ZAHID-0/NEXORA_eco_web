@@ -55,7 +55,7 @@ function Stores() {
       return matchesCategory && matchesSearch;
     })
     .sort((first, second) => {
-      if (sortBy === 'followers') return second.followers - first.followers;
+      if (sortBy === 'followers') return (second.followers ?? 0) - (first.followers ?? 0);
       if (sortBy === 'name') return first.name.localeCompare(second.name);
       return second.visits - first.visits;
     });

@@ -7,7 +7,7 @@ import { useSeller } from '../../../contexts/oussama/sellerStore';
 import type { Customer, CustomerTypeFilter } from '../../../types/oussama';
 
 function CustumersContent() {
-  const { customers, orders, stats } = useSeller();
+  const { customers, orders, stats, customerDirectoryAvailable } = useSeller();
 
   const [typeFilter, setTypeFilter] = useState<CustomerTypeFilter>('all');
   const [cityFilter, setCityFilter] = useState<string>('All');
@@ -42,6 +42,11 @@ function CustumersContent() {
 
   return (
     <SellerLayout currentPage="customers">
+      {!customerDirectoryAvailable ? (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+          Customer and follower profiles are not available from the current backend services. This page cannot list or summarize people until a corresponding service is provided.
+        </div>
+      ) : (
       <div className="space-y-6">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-primary">
@@ -296,6 +301,7 @@ function CustumersContent() {
           </div>
         </div>
       </div>
+      )}
     </SellerLayout>
   );
 }

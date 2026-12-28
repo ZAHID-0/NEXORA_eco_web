@@ -45,21 +45,19 @@ const EMPTY_STATS: SellerStats = {
 const EMPTY_REAL_STORE: SellerStore = {
   id: '',
   name: '',
-  category: 'Tech',
-  city: 'Casablanca',
+  category: '',
+  city: '',
   description: '',
   logo: '',
   banner: '',
   color: '#2563EB',
   visits: 0,
-  followers: 0,
   ownerId: '',
   createdAt: '',
-  shipping: 'Ships in 2-4 days',
+  shipping: '',
   email: '',
   phone: '',
-  freeShippingOver: 300,
-  returnPolicy: '14-day return policy on unopened items.',
+  returnPolicy: '',
 };
 
 export function SellerProvider({ children }: SellerProviderProps) {
@@ -123,26 +121,25 @@ function SellerProviderState({ children }: SellerProviderProps) {
         const mapped: SellerStore = {
           id: String(mine.Id_stores),
           name: mine.name,
-          category: 'Tech',
+          category: '',
           city: mine.city,
           description: mine.description ?? '',
           logo: mine.logo_url ?? '',
           banner: mine.banner_url ?? '',
           color: mine.theme_color ?? '#2563EB',
           visits: mine.visit_count ?? 0,
-          followers: 0,
           ownerId: String(user.id),
           createdAt: mine.created_at ? mine.created_at.slice(0, 10) : '',
-          shipping: mine.shipping_policy ?? 'Ships in 2-4 days',
-          email: mine.contact_email ?? user.email,
+          shipping: mine.shipping_policy ?? '',
+          email: mine.contact_email ?? '',
           phone: mine.contact_phone ?? '',
-          freeShippingOver: mine.free_shipping_threshold ? Number(mine.free_shipping_threshold) : 300,
-          returnPolicy: mine.return_policy ?? '14-day return policy on unopened items.',
+          freeShippingOver: mine.free_shipping_threshold == null ? undefined : Number(mine.free_shipping_threshold),
+          returnPolicy: mine.return_policy ?? '',
         };
         setRealStore(mapped);
         setStoreVersion((v) => v + 1);
         const [storeProducts, backendOrders] = await Promise.all([
-          fetchBackendStoreProducts(mine.Id_stores),
+          fetchBackendStoreProducts(mine.Id_stores, true),
           fetchBackendOrders(),
         ]);
         if (active) {
@@ -162,9 +159,11 @@ function SellerProviderState({ children }: SellerProviderProps) {
                   : order.status === 'cancelled'
                     ? 'cancelled'
                     : 'processing',
-              items: (order.order_items ?? []).map((item) => ({
+              items: (order.order_items ?? order.orderItems ?? []).map((item) => ({
                 productId: String(item.product_id),
-                name: `Product #${item.product_id}`,
+                name: item.variant?.product?.name
+                  ?? storeProducts.find((product) => product.id === String(item.product_id))?.name
+                  ?? `Product #${item.product_id}`,
                 qty: item.quantity,
                 price: Number(item.unit_price),
               })),
@@ -195,7 +194,7 @@ function SellerProviderState({ children }: SellerProviderProps) {
   const activeStore = isDemo ? demoStoreState : realStore;
   const activeProducts = isDemo ? demoProductsState : realProducts;
 
-  function addProduct(input: NewProductInput) {
+  async function addProduct(input: NewProductInput): Promise<boolean> {
     if (isDemo) {
       const newProduct: SellerProduct = {
         ...input,
@@ -205,44 +204,49 @@ function SellerProviderState({ children }: SellerProviderProps) {
       };
       setDemoProductsState((current) => [newProduct, ...current]);
       showToast(`"${newProduct.name}" added to demo preview.`);
-      return;
+      return true;
     }
 
     if (!realStore.id) {
       showToast('Create your store first in Store Settings.');
-      return;
+      return false;
     }
 
-    void createBackendProduct(realStore.id, input)
-      .then((created) => {
-        setRealProducts((current) => [created, ...current]);
-        showToast(`"${created.name}" saved to database.`);
-      })
-      .catch((error) => {
-        showToast(error instanceof Error ? error.message : 'Could not save product.');
-      });
+    try {
+      const created = await createBackendProduct(realStore.id, input);
+      setRealProducts((current) => [created, ...current]);
+      showToast(`"${created.name}" saved.`);
+      return true;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not save product.');
+      return false;
+    }
   }
 
-  function updateProduct(id: string, input: Partial<SellerProduct>) {
+  async function updateProduct(id: string, input: Partial<SellerProduct>): Promise<boolean> {
     if (isDemo) {
       setDemoProductsState((current) => current.map((product) =>
         product.id === id ? { ...product, ...input } : product,
       ));
       showToast('Product updated in demo preview.');
-      return;
+      return true;
     }
 
-    if (!realStore.id) return;
-    void updateBackendProduct(realStore.id, id, input)
-      .then((updated) => {
-        setRealProducts((current) => current.map((product) =>
-          product.id === id ? updated : product,
-        ));
-        showToast('Product updated in database.');
-      })
-      .catch((error) => {
-        showToast(error instanceof Error ? error.message : 'Could not update product.');
-      });
+    if (!realStore.id) {
+      showToast('Create your store first in Store Settings.');
+      return false;
+    }
+    try {
+      const updated = await updateBackendProduct(realStore.id, id, input);
+      setRealProducts((current) => current.map((product) =>
+        product.id === id ? updated : product,
+      ));
+      showToast('Product updated.');
+      return true;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not update product.');
+      return false;
+    }
   }
 
   function deleteProduct(id: string) {
@@ -295,12 +299,12 @@ function SellerProviderState({ children }: SellerProviderProps) {
       });
   }
 
-  function updateStore(updated: Partial<SellerStore>) {
+  async function updateStore(updated: Partial<SellerStore>): Promise<boolean> {
     if (isDemo) {
       setDemoStoreState((current) => ({ ...current, ...updated }));
       setStoreVersion((v) => v + 1);
       showToast('Store settings updated in demo preview.');
-      return;
+      return true;
     }
 
     const next = { ...realStore, ...updated };
@@ -323,15 +327,16 @@ function SellerProviderState({ children }: SellerProviderProps) {
       ? updateBackendStore(realStore.id, payload)
       : createBackendStore(payload);
 
-    void request
-      .then((saved) => {
-        setRealStore({ ...next, id: saved.id, visits: saved.visits });
-        setStoreVersion((v) => v + 1);
-        showToast(realStore.id ? 'Store updated in database.' : 'Store created in database.');
-      })
-      .catch((error) => {
-        showToast(error instanceof Error ? error.message : 'Could not save store.');
-      });
+    try {
+      const saved = await request;
+      setRealStore({ ...next, id: saved.id, visits: saved.visits });
+      setStoreVersion((v) => v + 1);
+      showToast(realStore.id ? 'Store updated.' : 'Store created.');
+      return true;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not save store.');
+      return false;
+    }
   }
 
   function resetDemoData() {
@@ -351,6 +356,8 @@ function SellerProviderState({ children }: SellerProviderProps) {
     orders: isDemo ? demoOrdersState : realOrders,
     customers: isDemo ? demoCustomers : [],
     stats: isDemo ? stats : EMPTY_STATS,
+    customerDirectoryAvailable: isDemo,
+    analyticsAvailable: isDemo,
     activePage,
     setActivePage,
     goToPage,

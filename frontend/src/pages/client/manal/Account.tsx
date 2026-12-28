@@ -37,6 +37,9 @@ function Account() {
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [backendOrdersCount, setBackendOrdersCount] = useState(0);
   const [backendAddresses, setBackendAddresses] = useState<Address[]>([]);
+  const [addressesError, setAddressesError] = useState('');
+  const [addressesOwnerId, setAddressesOwnerId] = useState<number | null>(null);
+  const [addressAttempt, setAddressAttempt] = useState(0);
 
   useEffect(() => {
     if (!user || isDemo) return;
@@ -53,16 +56,27 @@ function Account() {
       });
     fetchAddresses()
       .then((rows) => {
-        if (active) setBackendAddresses(rows);
+        if (active) {
+          setBackendAddresses(rows);
+          setAddressesOwnerId(user.id);
+          setAddressesError('');
+        }
       })
-      .catch(() => {
-        if (active) setBackendAddresses([]);
+      .catch((error: unknown) => {
+        if (active) {
+          setAddressesOwnerId(user.id);
+          setAddressesError(error instanceof Error ? error.message : 'Saved addresses could not be loaded.');
+        }
       });
     return () => { active = false; };
-  }, [user, isDemo]);
+  }, [user, isDemo, addressAttempt]);
 
   const demoUser = isDemo ? (users[0] ?? null) : null;
-  const addresses: Address[] = isDemo ? (demoUser?.addresses ?? []) : backendAddresses;
+  const addresses: Address[] = isDemo
+    ? (demoUser?.addresses ?? [])
+    : addressesOwnerId === user?.id ? backendAddresses : [];
+  const displayedAddressError = !isDemo && addressesOwnerId === user?.id ? addressesError : '';
+  const addressesLoading = !isDemo && addressesOwnerId !== user?.id;
   const activeOrdersCount = isDemo
     ? demoOrders.filter(
       (order) => order.userId === demoUser?.id && (order.status === 'in_transit' || order.status === 'processing'),
@@ -152,7 +166,7 @@ function Account() {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not save address.';
       setAddressNotice(message);
-      throw new Error(message);
+      throw error;
     }
   }
 
@@ -297,7 +311,25 @@ function Account() {
                     </p>
                   )}
 
-                  {addresses.length === 0 ? (
+                  {addressesLoading ? (
+                    <p role="status" className="mt-4 rounded-xl border border-gray-200 p-6 text-center text-xs text-gray-500">
+                      Loading saved addresses...
+                    </p>
+                  ) : displayedAddressError ? (
+                    <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
+                      <p>{displayedAddressError}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddressesError('');
+                          setAddressAttempt((attempt) => attempt + 1);
+                        }}
+                        className="mt-2 font-semibold underline"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  ) : addresses.length === 0 ? (
                     <div className="mt-4 rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-500">
                       <MapPin size={20} className="mx-auto mb-2 text-gray-400" />
                       No saved addresses yet.

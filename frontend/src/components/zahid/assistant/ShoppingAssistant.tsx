@@ -43,7 +43,15 @@ export function ShoppingAssistant() {
           content: msg.content,
         })));
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        if (!active) return;
+        loadedRef.current = false;
+        setMessages((current) => [...current, {
+          id: `load-error-${nextIdRef.current++}`,
+          role: 'assistant',
+          content: error instanceof Error ? error.message : 'Conversation history could not be loaded.',
+        }]);
+      });
 
     return () => { active = false; };
   }, [open, user]);
@@ -56,6 +64,15 @@ export function ShoppingAssistant() {
     event.preventDefault();
     const text = input.trim();
     if (!text || loading) return;
+    if (!user) {
+      setMessages((previous) => [...previous, {
+        id: `login-${nextIdRef.current++}`,
+        role: 'assistant',
+        content: 'Please sign in to use the saved shopping conversation.',
+      }]);
+      setInput('');
+      return;
+    }
 
     const userId = `u-${nextIdRef.current++}`;
     const assistantId = `a-${nextIdRef.current++}`;
@@ -92,8 +109,26 @@ export function ShoppingAssistant() {
   }
 
   async function handleReset() {
-    setMessages([WELCOME]);
-    await finishConversation().catch(() => {});
+    if (!user) {
+      setMessages([WELCOME]);
+      return;
+    }
+    if (!window.confirm('Clear the saved conversation history? This cannot be undone.')) return;
+
+    setLoading(true);
+    try {
+      await finishConversation();
+      loadedRef.current = false;
+      setMessages([WELCOME]);
+    } catch (error) {
+      setMessages((previous) => [...previous, {
+        id: `clear-error-${nextIdRef.current++}`,
+        role: 'assistant',
+        content: error instanceof Error ? error.message : 'Conversation history could not be cleared.',
+      }]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -112,7 +147,7 @@ export function ShoppingAssistant() {
               </div>
             </div>
             <div className="flex items-center gap-1">
-              <button type="button" onClick={() => void handleReset()} aria-label="Reset chat" title="Reset chat" className="rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white">
+              <button type="button" onClick={() => void handleReset()} aria-label="Clear saved conversation" title="Clear saved conversation" className="rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white">
                 <RotateCcw size={16} />
               </button>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white">

@@ -36,6 +36,9 @@ export interface CartItem {
   quantity: number; // Number of units in the bag
   image: string; // Product thumbnail URL
   variant?: string; // Optional selected color/size
+  variantName?: string;
+  variantId?: string;
+  status?: string;
 }
 
 // Allowed filter tabs on the My Orders page

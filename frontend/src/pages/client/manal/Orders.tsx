@@ -21,9 +21,16 @@ const filterButtons: { id: OrderFilterStatus; label: string }[] = [
 
 function getStatusBadge(status: string) {
   if (status === 'processing') return { label: 'Processing', style: 'bg-gray-100 text-gray-700' };
-  if (status === 'in_transit') return { label: 'In transit', style: 'bg-blue-50 text-primary' };
-  if (status === 'delivered') return { label: 'Delivered', style: 'bg-emerald-50 text-emerald-700' };
+  if (status === 'in_transit' || status === 'shipped') return { label: 'In transit', style: 'bg-blue-50 text-primary' };
+  if (status === 'delivered' || status === 'completed') return { label: 'Delivered', style: 'bg-emerald-50 text-emerald-700' };
   return { label: 'Cancelled', style: 'bg-rose-50 text-rose-600' };
+}
+
+function statusMatchesFilter(status: string, filter: OrderFilterStatus): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'in_transit') return status === 'in_transit' || status === 'shipped';
+  if (filter === 'delivered') return status === 'delivered' || status === 'completed';
+  return status === filter;
 }
 
 function formatOrderDate(date?: string) {
@@ -42,21 +49,30 @@ function Orders() {
   const [selectedOrder, setSelectedOrder] = useState<SellerOrder | null>(null);
   const [backendOrders, setBackendOrders] = useState<BackendOrder[]>([]);
   const [ordersError, setOrdersError] = useState('');
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersAttempt, setOrdersAttempt] = useState(0);
+  const [selectedBackendOrder, setSelectedBackendOrder] = useState<BackendOrder | null>(null);
 
   useEffect(() => {
     if (!user || isDemo) return;
     let active = true;
     fetchBackendOrders()
       .then((rows) => {
-        if (active) setBackendOrders(rows);
+        if (active) {
+          setBackendOrders(rows);
+          setOrdersError('');
+        }
       })
       .catch((error) => {
         if (active) setOrdersError(error instanceof Error ? error.message : 'Could not load orders.');
+      })
+      .finally(() => {
+        if (active) setOrdersLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [user, isDemo]);
+  }, [user, isDemo, ordersAttempt]);
 
   useEffect(() => {
     if (!selectedOrder) return;
@@ -103,7 +119,7 @@ function Orders() {
     ? demoOrders.filter(
       (order) => order.userId === demoUser?.id && (order.status === 'in_transit' || order.status === 'processing'),
     ).length
-    : backendOrders.filter((order) => order.status === 'processing' || order.status === 'in_transit').length;
+    : backendOrders.filter((order) => order.status === 'processing' || order.status === 'in_transit' || order.status === 'shipped').length;
 
   function getStoreName(storeId: string) {
     return stores.find((s) => s.id === storeId)?.name ?? 'Independent store';
@@ -117,7 +133,7 @@ function Orders() {
     ? demoOrders
       .filter((order) => order.userId === demoUser?.id)
       .filter((order) => {
-        const matchesStatus = activeFilter === 'all' || order.status === activeFilter;
+        const matchesStatus = statusMatchesFilter(order.status, activeFilter);
         const itemNames = order.items.map((item) => item.name).join(' ');
         const text = `${order.id} ${getStoreName(order.storeId)} ${itemNames}`.toLowerCase();
         return matchesStatus && text.includes(search.toLowerCase());
@@ -126,7 +142,7 @@ function Orders() {
 
   const visibleBackendOrders = !isDemo
     ? backendOrders.filter((order) => {
-      const matchesStatus = activeFilter === 'all' || order.status === activeFilter;
+      const matchesStatus = statusMatchesFilter(order.status, activeFilter);
       const text = `${order.id} ${order.country ?? ''} ${order.tracking_number ?? ''}`.toLowerCase();
       return matchesStatus && text.includes(search.toLowerCase());
     })
@@ -181,9 +197,14 @@ function Orders() {
               </div>
 
               {ordersError && (
-                <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
-                  {ordersError}
-                </p>
+                <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+                  <span>{ordersError}</span>
+                  <button type="button" onClick={() => {
+                    setOrdersLoading(true);
+                    setOrdersError('');
+                    setOrdersAttempt((attempt) => attempt + 1);
+                  }} className="font-semibold underline">Try again</button>
+                </div>
               )}
 
               <p className="mt-4 text-xs text-gray-500">
@@ -259,6 +280,7 @@ function Orders() {
                           </div>
                           <p className="mt-1 text-xs text-gray-500">
                             {formatOrderDate(order.created_at)}
+                            {order.store?.name ? ` · ${order.store.name}` : ''}
                             {order.country ? ` · ${order.country}` : ''}
                             {order.tracking_number ? ` · Tracking: ${order.tracking_number}` : ''}
                           </p>
@@ -268,12 +290,24 @@ function Orders() {
                           <p className="text-[11px] text-gray-500">
                             Subtotal {Number(order.subtotal).toFixed(2)} · Shipping {Number(order.shipping_fee).toFixed(2)}
                           </p>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBackendOrder(order)}
+                            className="mt-2 cursor-pointer text-xs font-semibold text-primary hover:underline"
+                          >
+                            View details
+                          </button>
                         </div>
                       </article>
                     );
                   })}
 
-                {(isDemo ? visibleDemoOrders.length : visibleBackendOrders.length) === 0 && (
+                {ordersLoading && !isDemo && (
+                  <p role="status" className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">
+                    Loading your orders...
+                  </p>
+                )}
+                {!ordersLoading && !ordersError && (isDemo ? visibleDemoOrders.length : visibleBackendOrders.length) === 0 && (
                   <div className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">
                     <p>{isDemo ? 'No orders match your search.' : 'You have no orders yet.'}</p>
                     <Link to="/stores" className="mt-2 inline-block font-semibold text-primary hover:underline">
@@ -362,6 +396,42 @@ function Orders() {
               Close
             </button>
           </div>
+        </div>
+      )}
+      {selectedBackendOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setSelectedBackendOrder(null)}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="backend-order-details-title"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+              <div>
+                <h2 id="backend-order-details-title" className="text-xl font-bold text-gray-900">Order #{selectedBackendOrder.id}</h2>
+                <p className="text-xs text-gray-500">
+                  {selectedBackendOrder.store?.name ?? 'Store'} · {formatOrderDate(selectedBackendOrder.created_at)}
+                </p>
+              </div>
+              <button type="button" aria-label="Close order details" onClick={() => setSelectedBackendOrder(null)} className="text-gray-500">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="my-4 space-y-3">
+              {(selectedBackendOrder.order_items ?? selectedBackendOrder.orderItems ?? []).map((item, index) => (
+                <div key={`${item.product_variant_id}-${index}`} className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">{item.variant?.product?.name ?? `Product #${item.product_id}`}</p>
+                    {item.variant?.option_value && <p className="text-xs text-gray-500">{item.variant.option_name}: {item.variant.option_value}</p>}
+                    <p className="text-xs text-gray-500">Quantity: {item.quantity}</p>
+                  </div>
+                  <span className="text-sm font-bold">{Number(item.total).toFixed(2)} MAD</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-sm font-bold text-right">Total: {Number(selectedBackendOrder.total).toFixed(2)} MAD</p>
+          </section>
         </div>
       )}
     </div>

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Zahid;
 
 use App\Http\Controllers\Controller;
 use App\Models\Oussama\OrderItem;
-use App\Models\Zahid\BagItem;
 use App\Models\Zahid\Order;
 use App\Models\Manal\Store;
 use App\Models\Oussama\ProductVariant;
@@ -112,7 +111,7 @@ class OrderController extends Controller
             }
 
             if ($request->boolean('clear_bag', true)) {
-                BagItem::where('user_id', $request->user()->id)->delete();
+                $request->user()->shopper?->bagItems()->delete();
             }
 
             return $order->load(['store', 'orderItems.variant.product', 'payments']);

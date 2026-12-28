@@ -1,89 +1,74 @@
-import { apiRequest } from './api';
+import { ApiError, apiRequest } from './api';
 
 export interface BackendBagItem {
   id: number;
-  user_id: number;
+  shopper_id: number;
+  product_variant_id: number;
   product_id: number;
+  option_name: string;
   variant: string | null;
   quantity: number;
 }
 
-export async function fetchBagItems(): Promise<BackendBagItem[]> {
-  const data = await apiRequest<{
-    items?: Array<{
-      id: number;
-      user_id: number;
-      product_variant_id: number;
-      productVariant?: {
-        option_value?: string | null;
-        product_id?: number;
-        product?: { id?: number } | null;
-      } | null;
-    }>;
-  }>('/api/bag');
-
-  return (data.items ?? []).map((item) => ({
-    id: item.id,
-    user_id: item.user_id,
-    product_id: Number(item.productVariant?.product_id ?? item.productVariant?.product?.id ?? 0),
-    variant: item.productVariant?.option_value ?? null,
-    quantity: 1,
-  }));
+interface BagItemResponse {
+  id: number;
+  shopper_id: number;
+  product_variant_id: number;
+  product_variant?: {
+    option_name?: string | null;
+    option_value?: string | null;
+    product_id?: number;
+    product?: { id?: number } | null;
+  } | null;
+  productVariant?: {
+    option_name?: string | null;
+    option_value?: string | null;
+    product_id?: number;
+    product?: { id?: number } | null;
+  } | null;
 }
 
-export async function addBagItem(
-  productId: string | number,
-  quantity = 1,
-  variant?: string,
-): Promise<BackendBagItem> {
-  void quantity;
-  const product = await apiRequest<{
-    selectedProduct: {
-      variants?: Array<{ id: number; option_name: string; option_value: string }>;
-    };
-  }>(`/api/products/${Number(productId)}`);
-
-  const variants = product.selectedProduct.variants ?? [];
-  const selectedVariant = variant
-    ? variants.find((item) => item.option_name === 'color' && item.option_value === variant)
-      ?? variants[0]
-    : variants[0];
-
-  if (!selectedVariant) {
-    throw new Error('This product has no selectable variant.');
+function mapBagItem(item: BagItemResponse): BackendBagItem {
+  const variant = item.product_variant ?? item.productVariant;
+  const productId = Number(variant?.product_id ?? variant?.product?.id);
+  if (!Number.isInteger(item.id)
+    || !Number.isInteger(item.shopper_id)
+    || !Number.isInteger(item.product_variant_id)
+    || !Number.isInteger(productId)) {
+    throw new ApiError(0, 'NEXORA returned an incomplete shopping bag. Please refresh and try again.', {}, 'invalid-response');
   }
 
-  const data = await apiRequest<{
-    item: {
-      id: number;
-      user_id: number;
-      product_variant_id: number;
-      productVariant?: {
-        option_value?: string | null;
-        product_id?: number;
-        product?: { id?: number } | null;
-      } | null;
-    };
-  }>('/api/bag', {
-    method: 'POST',
-    body: JSON.stringify({
-      product_variant_id: selectedVariant.id,
-    }),
-  });
-
   return {
-    id: data.item.id,
-    user_id: data.item.user_id,
-    product_id: Number(productId),
-    variant: data.item.productVariant?.option_value ?? variant?.trim() ?? null,
+    id: item.id,
+    shopper_id: item.shopper_id,
+    product_variant_id: item.product_variant_id,
+    product_id: productId,
+    option_name: variant?.option_name ?? '',
+    variant: variant?.option_value ?? null,
     quantity: 1,
   };
 }
 
-export async function updateBagItem(bagItemId: number, quantity: number): Promise<BackendBagItem> {
-  void bagItemId;
-  void quantity;
-  throw new Error('Bag quantities are not stored by the backend.');
+export async function fetchBagItems(): Promise<BackendBagItem[]> {
+  const data = await apiRequest<{ items?: BagItemResponse[] }>('/api/bag');
+  return (data.items ?? []).map(mapBagItem);
+}
+
+export async function addBagItem(productVariantId: string | number): Promise<BackendBagItem> {
+  const parsedVariantId = Number(productVariantId);
+  if (!Number.isInteger(parsedVariantId) || parsedVariantId <= 0) {
+    throw new Error('Select an available product option before adding it to your bag.');
+  }
+  const data = await apiRequest<{
+    item: BagItemResponse;
+  }>('/api/bag', {
+    method: 'POST',
+    body: JSON.stringify({
+      product_variant_id: parsedVariantId,
+    }),
+  });
+
+  return mapBagItem(data.item);
 }
 
 export async function removeBagItem(bagItemId: number): Promise<void> {

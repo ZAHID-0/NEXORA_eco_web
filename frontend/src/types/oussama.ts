@@ -29,6 +29,12 @@ export interface SellerProduct {
   createdAt: string;
   rating?: number;
   ratingCount?: number;
+  variants?: {
+    id: string;
+    optionName: string;
+    optionValue: string;
+    stock: number;
+  }[];
 }
 
 export interface SellerStore {
@@ -41,7 +47,7 @@ export interface SellerStore {
   banner: string;
   color: string;
   visits: number;
-  followers: number;
+  followers?: number;
   ownerId: string;
   createdAt: string;
   shipping: string;
@@ -108,6 +114,8 @@ export interface SellerContextValue {
   orders: SellerOrder[];
   customers: Customer[];
   stats: SellerStats;
+  customerDirectoryAvailable: boolean;
+  analyticsAvailable: boolean;
   activePage: SellerPage;
   setActivePage: (page: SellerPage) => void;
   goToPage: (page: SellerPage) => void;
@@ -115,12 +123,12 @@ export interface SellerContextValue {
   setEditingProduct: (product: SellerProduct | null) => void;
   toastMessage: string | null;
   showToast: (message: string) => void;
-  addProduct: (input: NewProductInput) => void;
-  updateProduct: (id: string, input: Partial<SellerProduct>) => void;
+  addProduct: (input: NewProductInput) => Promise<boolean>;
+  updateProduct: (id: string, input: Partial<SellerProduct>) => Promise<boolean>;
   deleteProduct: (id: string) => void;
   toggleProductStatus: (id: string) => void;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
-  updateStore: (updated: Partial<SellerStore>) => void;
+  updateStore: (updated: Partial<SellerStore>) => Promise<boolean>;
   resetDemoData: () => void;
 }
 

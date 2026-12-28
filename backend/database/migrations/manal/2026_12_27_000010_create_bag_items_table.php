@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::create('bag_items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('shopper_id')->constrained('shoppers')->cascadeOnDelete();
             $table->foreignId('product_variant_id')->constrained('product_variants')->cascadeOnDelete();
             $table->timestamps();
-            $table->unique(['user_id', 'product_variant_id']);
+            $table->unique(['shopper_id', 'product_variant_id']);
         });
     }
 

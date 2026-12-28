@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ZahidUser } from '../../types/zahid';
-import { AUTH_CHANGE_EVENT, clearAuthToken, getAuthToken } from './api';
+import { AUTH_CHANGE_EVENT, getAuthToken } from './api';
 import { getMe, getStoredUser, isDemoUser } from './authService';
 
 export function useAuthUser() {
@@ -23,9 +23,9 @@ export function useAuthUser() {
       try {
         const me = await getMe();
         if (active) setUser(me);
-      } catch {
-        clearAuthToken();
-        if (active) setUser(null);
+      } catch (error) {
+        if (active && !getAuthToken()) setUser(null);
+        if (import.meta.env.DEV) console.error('Unable to refresh the authenticated user.', error);
       } finally {
         if (active) setLoading(false);
       }

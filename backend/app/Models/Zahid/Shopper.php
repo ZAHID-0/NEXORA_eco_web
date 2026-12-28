@@ -2,6 +2,7 @@
 
 namespace App\Models\Zahid;
 
+use App\Models\Manal\BagItem;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Oussama\Address;
 use App\Models\Oussama\Product;
@@ -43,7 +44,7 @@ class Shopper extends Model
 
     public function bagItems()
     {
-        return $this->hasMany(BagItem::class, 'user_id', 'user_id');
+        return $this->hasMany(BagItem::class);
     }
 
     public function likedProducts()

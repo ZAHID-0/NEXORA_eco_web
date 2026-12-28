@@ -4,7 +4,7 @@ namespace App\Models\Oussama;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Zahid\BagItem;
+use App\Models\Manal\BagItem;
 
 class ProductVariant extends Model
 {
@@ -31,6 +31,6 @@ class ProductVariant extends Model
 
     public function bagItems()
     {
-        return $this->hasMany(BagItem::class, 'product_variant_id');
+        return $this->hasMany(BagItem::class);
     }
 }

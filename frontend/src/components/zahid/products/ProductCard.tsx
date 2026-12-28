@@ -17,7 +17,7 @@ const badgeColors: Record<string, string> = {
 function ProductCard({ product }: ProductCardProps) {
   const { favoriteProductIds, toggleFavorite, getProductRating } = useMarketplace();
   const isFavorite = favoriteProductIds.includes(product.id);
-  const rating = getProductRating(product.id, product.rating ?? 0, product.ratingCount ?? 0);
+  const rating = getProductRating(product.rating ?? 0, product.ratingCount ?? 0);
 
   return (
     <article className='marketplace-card bg-white rounded-lg overflow-hidden relative'>
