@@ -21,7 +21,7 @@ import { useSeller } from '../../../contexts/oussama/sellerStore';
 const TRAFFIC_COLORS = ['#2563EB', '#0F7A55', '#F59E0B', '#7C3AED'];
 
 function StatisticsContent() {
-  const { stats, products, orders } = useSeller();
+  const { stats, products, orders, analyticsAvailable } = useSeller();
   const [range, setRange] = useState<'30d' | '12m'>('12m');
 
   const chartData =
@@ -51,6 +51,11 @@ function StatisticsContent() {
 
   return (
     <SellerLayout currentPage="statistics">
+      {!analyticsAvailable ? (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+          Seller analytics are not provided by the available backend services. Revenue trends, traffic sources, conversion, and customer location metrics cannot be shown.
+        </div>
+      ) : (
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -306,6 +311,7 @@ function StatisticsContent() {
           </div>
         </div>
       </div>
+      )}
     </SellerLayout>
   );
 }

@@ -1,6 +1,6 @@
 import type { NewProductInput, SellerProduct } from '../../types/oussama';
 import type { Product } from '../../types/zahid';
-import { apiRequest } from '../zahid/api';
+import { ApiError, apiRequest } from '../zahid/api';
 import productPlaceholder from '../../assets/placeholders/product.svg';
 
 interface BackendProductVariant {
@@ -47,22 +47,39 @@ export function mapBackendProduct(raw: BackendProduct): SellerProduct {
     label: raw.label ?? null,
     status: raw.status === 'draft' ? 'draft' : 'active',
     createdAt: raw.created_at ? raw.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    variants: (raw.variants ?? []).map((variant) => ({
+      id: String(variant.id),
+      optionName: variant.option_name,
+      optionValue: variant.option_value,
+      stock: Number(variant.stock ?? 0),
+    })),
   };
 }
 
-export async function fetchBackendProducts(): Promise<Product[]> {
+export async function fetchBackendProducts(includeDrafts = false): Promise<Product[]> {
   const data = await apiRequest<{ listOfProducts?: BackendProduct[] }>('/api/products');
-  return (data.listOfProducts ?? []).map(mapBackendProduct);
+  return (data.listOfProducts ?? [])
+    .map(mapBackendProduct)
+    .filter((product) => includeDrafts || product.status === 'active');
 }
 
-export async function fetchBackendStoreProducts(storeId: string | number): Promise<SellerProduct[]> {
+export async function fetchBackendStoreProducts(
+  storeId: string | number,
+  includeDrafts = false,
+): Promise<SellerProduct[]> {
   const data = await apiRequest<{ listOfProducts?: BackendProduct[] }>(`/api/stores/${storeId}/products`);
-  return (data.listOfProducts ?? []).map(mapBackendProduct);
+  return (data.listOfProducts ?? [])
+    .map(mapBackendProduct)
+    .filter((product) => includeDrafts || product.status === 'active');
 }
 
 export async function fetchBackendProduct(productId: string | number): Promise<SellerProduct> {
   const data = await apiRequest<{ selectedProduct: BackendProduct }>(`/api/products/${productId}`);
-  return mapBackendProduct(data.selectedProduct);
+  const product = mapBackendProduct(data.selectedProduct);
+  if (product.status !== 'active') {
+    throw new ApiError(404, 'This product is not available.');
+  }
+  return product;
 }
 
 export async function createBackendProduct(

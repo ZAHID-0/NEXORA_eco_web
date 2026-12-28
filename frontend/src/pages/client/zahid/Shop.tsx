@@ -19,6 +19,8 @@ function Shop() {
   const [backendProducts, setBackendProducts] = useState<Product[]>([]);
   const [backendStores, setBackendStores] = useState<Store[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (isDemo) return;
@@ -28,17 +30,17 @@ function Shop() {
         if (!active) return;
         setBackendProducts(prods);
         setBackendStores(st);
+        setLoadError('');
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) return;
-        setBackendProducts([]);
-        setBackendStores([]);
+        setLoadError(error instanceof Error ? error.message : 'Products could not be loaded.');
       })
       .finally(() => {
         if (active) setLoaded(true);
       });
     return () => { active = false; };
-  }, [isDemo]);
+  }, [isDemo, loadAttempt]);
 
   const products = isDemo ? demoProducts : backendProducts;
   const stores = isDemo ? demoStores : backendStores;
@@ -220,6 +222,15 @@ function Shop() {
             <p className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500">
               Loading products...
             </p>
+          ) : loadError ? (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-700">
+              <p>{loadError}</p>
+              <button type="button" onClick={() => {
+                setLoaded(false);
+                setLoadError('');
+                setLoadAttempt((attempt) => attempt + 1);
+              }} className="mt-3 font-semibold underline">Try again</button>
+            </div>
           ) : pageProducts.length > 0 ? (
             <ProductGrid products={pageProducts} columns={3} />
           ) : (

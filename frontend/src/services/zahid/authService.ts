@@ -22,6 +22,8 @@ export function setStoredUser(user: ZahidUser): void {
   notifyAuthUpdated();
 }
 
+let currentUserRequest: Promise<ZahidUser> | null = null;
+
 export async function registerUser(payload: {
   name: string;
   email: string;
@@ -59,9 +61,17 @@ export async function logoutUser(): Promise<void> {
 }
 
 export async function getMe(): Promise<ZahidUser> {
-  const user = await apiRequest<ZahidUser>('/api/me');
-  setStoredUser(user);
-  return user;
+  if (!currentUserRequest) {
+    currentUserRequest = apiRequest<ZahidUser>('/api/me')
+      .then((user) => {
+        setStoredUser(user);
+        return user;
+      })
+      .finally(() => {
+        currentUserRequest = null;
+      });
+  }
+  return currentUserRequest;
 }
 
 export async function updateMe(payload: {

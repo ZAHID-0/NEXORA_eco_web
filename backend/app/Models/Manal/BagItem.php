@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Models\Zahid;
+namespace App\Models\Manal;
 
 use App\Models\Oussama\ProductVariant;
+use App\Models\Zahid\Shopper;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,13 +14,13 @@ class BagItem extends Model
     protected $table = 'bag_items';
 
     protected $fillable = [
-        'user_id',
+        'shopper_id',
         'product_variant_id',
     ];
 
     public function shopper()
     {
-        return $this->belongsTo(Shopper::class, 'user_id', 'user_id');
+        return $this->belongsTo(Shopper::class);
     }
 
     public function productVariant()

@@ -1,7 +1,6 @@
 // Import useCallback, useEffect, useState, and FormEvent from React
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-// Import icons for payment options, confirmation, security, and close button
-import { Banknote, CheckCircle2, CreditCard, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 // Import CartItem and User types
 import type { CartItem, User } from '../../../types/manal';
 
@@ -20,10 +19,10 @@ interface CheckoutModalProps {
     shipping_street: string;
     shipping_city: string;
     shipping_postal_code: string;
-  }, paymentMethod: 'card' | 'cod') => Promise<void> | void;
+  }) => Promise<void> | void;
 }
 
-// Popup modal UI for picking a delivery address and payment method
+// Popup modal UI for selecting a delivery address and submitting an order.
 function CheckoutModal({
   isOpen,
   onClose,
@@ -40,8 +39,6 @@ function CheckoutModal({
 
   // Selected address ID (or 'new' to enter a custom address)
   const [selectedAddressId, setSelectedAddressId] = useState(defaultAddress?.id ?? 'new');
-  // Selected payment method ('card' or 'cod' for cash on delivery)
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'cod'>('card');
   // Inputs for entering a new shipping address
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
@@ -90,7 +87,7 @@ function CheckoutModal({
         shipping_street: selected?.street || street,
         shipping_city: selected?.city || city,
         shipping_postal_code: selected?.postalCode || postalCode,
-      }, paymentMethod);
+      });
       setPlaced(true);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Could not place your order.');
@@ -115,7 +112,7 @@ function CheckoutModal({
         <div className="flex items-center justify-between border-b border-gray-100 pb-4">
           <div>
             <h3 id="checkout-modal-title" className="text-xl font-bold text-gray-900">Checkout</h3>
-            <p className="text-xs text-gray-500">Confirm your delivery address and payment method</p>
+            <p className="text-xs text-gray-500">Confirm your delivery address</p>
           </div>
           <button
             type="button"
@@ -133,7 +130,7 @@ function CheckoutModal({
             <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
             <h4 className="mt-3 text-lg font-bold text-gray-900">Order placed successfully</h4>
             <p className="mt-1 text-xs text-gray-500">
-              Your order is saved and will be processed by the store.
+              Your order was saved. Payment has not been collected.
             </p>
             <button
               type="button"
@@ -250,61 +247,26 @@ function CheckoutModal({
               )}
             </div>
 
-            {/* Payment method buttons */}
-            <div>
-              <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-gray-900">
-                Payment method
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('card')}
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 p-3.5 text-xs font-bold transition ${
-                    paymentMethod === 'card'
-                      ? 'border-primary bg-blue-50/30 text-primary'
-                      : 'border-gray-200 text-gray-700 hover:border-gray-300'
-                  }`}
-                >
-                  <CreditCard size={16} />
-                  <span>Card</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('cod')}
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-2 p-3.5 text-xs font-bold transition ${
-                    paymentMethod === 'cod'
-                      ? 'border-primary bg-blue-50/30 text-primary'
-                      : 'border-gray-200 text-gray-700 hover:border-gray-300'
-                  }`}
-                >
-                  <Banknote size={16} />
-                  <span>Cash on Delivery</span>
-                </button>
-              </div>
-            </div>
-
             {/* Order price summary */}
             <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-4 text-xs">
               <div className="flex justify-between text-gray-600">
                 <span>Items ({items.reduce((sum, item) => sum + item.quantity, 0)})</span>
-                <span>${itemsSubtotal.toFixed(2)}</span>
+                <span>{itemsSubtotal.toFixed(2)} MAD</span>
               </div>
               <div className="flex justify-between text-gray-600">
                 <span>Delivery</span>
                 <span className="font-medium text-emerald-600">
-                  {shippingFee === 0 ? 'Free' : `$${shippingFee.toFixed(2)}`}
+                  {shippingFee === 0 ? 'Not calculated' : `${shippingFee.toFixed(2)} MAD`}
                 </span>
               </div>
               <div className="flex justify-between border-t border-gray-200 pt-2 text-sm font-bold text-gray-900">
                 <span>Total</span>
-                <span>${estimatedTotal.toFixed(2)}</span>
+                <span>{estimatedTotal.toFixed(2)} MAD</span>
               </div>
             </div>
 
-            {/* Info note */}
-            <div className="flex items-center gap-2 text-[11px] text-gray-500">
-              <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
-              <span>Your payment and order details are submitted securely to Nexora.</span>
+            <div className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+              This submits a pending order only. Payment collection and delivery charges are not configured by the service.
             </div>
 
             {submitError && (

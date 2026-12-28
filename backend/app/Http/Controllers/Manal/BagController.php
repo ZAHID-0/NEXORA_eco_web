@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Manal;
 
 use App\Http\Controllers\Controller;
-use App\Models\Oussama\ProductVariant;
-use App\Models\Zahid\BagItem;
+use App\Models\Zahid\Shopper;
 use Illuminate\Http\Request;
 
 class BagController extends Controller
 {
     public function index(Request $request)
     {
-        $items = BagItem::with('productVariant.product.store')
-            ->where('user_id', $request->user()->id)
+        $items = $this->shopperFor($request)->bagItems()
+            ->with('productVariant.product.store')
             ->orderBy('id')
             ->get();
 
@@ -25,13 +24,13 @@ class BagController extends Controller
             'product_variant_id' => ['required', 'integer', 'exists:product_variants,id'],
         ]);
 
-        $item = BagItem::where('user_id', $request->user()->id)
+        $shopper = $this->shopperFor($request);
+        $item = $shopper->bagItems()
             ->where('product_variant_id', $validated['product_variant_id'])
             ->first();
 
         if (! $item) {
-            $item = BagItem::create([
-                'user_id' => $request->user()->id,
+            $item = $shopper->bagItems()->create([
                 'product_variant_id' => $validated['product_variant_id'],
             ]);
         }
@@ -53,7 +52,7 @@ class BagController extends Controller
 
     public function destroy(Request $request, $id)
     {
-        $item = BagItem::where('user_id', $request->user()->id)->find($id);
+        $item = $this->shopperFor($request)->bagItems()->find($id);
 
         if (! $item) {
             return response()->json(['errorMsg' => 'Bag item not found'], 404);
@@ -66,8 +65,17 @@ class BagController extends Controller
 
     public function clear(Request $request)
     {
-        BagItem::where('user_id', $request->user()->id)->delete();
+        $this->shopperFor($request)->bagItems()->delete();
 
         return response()->json(['successMsg' => 'Bag cleared']);
+    }
+
+    private function shopperFor(Request $request): Shopper
+    {
+        $shopper = $request->user()->shopper;
+
+        abort_unless($shopper, 403, 'Only shoppers can manage a bag.');
+
+        return $shopper;
     }
 }

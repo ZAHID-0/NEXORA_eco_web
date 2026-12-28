@@ -25,6 +25,7 @@ import SellerPortal from './components/oussama/SellerPortal'
 import { RoleRoute } from './components/zahid/common/RoleRoute'
 import { DemoDataProvider } from './contexts/data/DemoDataProvider'
 import { ThemeProvider } from './contexts/theme/ThemeProvider'
+import NotificationCenter from './components/zahid/common/NotificationCenter'
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
           <MarketplaceProvider>
             <SellerProvider>
               <div className="min-h-screen relative flex flex-col overflow-hidden bg-background text-gray-500">
+                <NotificationCenter />
                 <Routes>
                   {/* Public auth routes */}
                   <Route path="/login" element={<Login />} />
@@ -47,10 +49,10 @@ function App() {
                   <Route path="/store/:storeId" element={<RoleRoute allowed="shopper"><Store /></RoleRoute>} />
                   <Route path="/product" element={<RoleRoute allowed="shopper"><Product /></RoleRoute>} />
                   <Route path="/product/:productId" element={<RoleRoute allowed="shopper"><Product /></RoleRoute>} />
-                  <Route path="/account" element={<RoleRoute allowed="shopper"><Account /></RoleRoute>} />
-                  <Route path="/orders" element={<RoleRoute allowed="shopper"><Orders /></RoleRoute>} />
-                  <Route path="/account/orders" element={<RoleRoute allowed="shopper"><Orders /></RoleRoute>} />
-                  <Route path="/bag" element={<RoleRoute allowed="shopper"><Bag /></RoleRoute>} />
+                  <Route path="/account" element={<RoleRoute allowed="shopper" requireAuth><Account /></RoleRoute>} />
+                  <Route path="/orders" element={<RoleRoute allowed="shopper" requireAuth><Orders /></RoleRoute>} />
+                  <Route path="/account/orders" element={<RoleRoute allowed="shopper" requireAuth><Orders /></RoleRoute>} />
+                  <Route path="/bag" element={<RoleRoute allowed="shopper" requireAuth><Bag /></RoleRoute>} />
 
                   {/* Seller interface (sellers only) */}
                   <Route path="/seller" element={<RoleRoute allowed="seller"><Dashboard /></RoleRoute>} />

@@ -20,7 +20,9 @@ function StorePage() {
     storeId: string;
     store: Store | null;
     products: Product[];
+    error?: string;
   } | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const [activeTab, setActiveTab] = useState<StoreTab>('Products');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -33,11 +35,16 @@ function StorePage() {
       .then(([foundStore, foundProducts]) => {
         if (active) setBackendState({ storeId, store: foundStore, products: foundProducts });
       })
-      .catch(() => {
-        if (active) setBackendState({ storeId, store: null, products: [] });
+      .catch((error: unknown) => {
+        if (active) setBackendState({
+          storeId,
+          store: null,
+          products: [],
+          error: error instanceof Error ? error.message : 'Store details could not be loaded.',
+        });
       });
     return () => { active = false; };
-  }, [isDemo, storeId]);
+  }, [isDemo, storeId, loadAttempt]);
 
   const loadingStore = !isDemo && Boolean(storeId) && backendState?.storeId !== storeId;
   const store = isDemo
@@ -78,10 +85,17 @@ function StorePage() {
   if (!store) {
     return (
       <MarketplacePage>
-        <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
-          Store details are not available.{' '}
-          <Link to="/stores" className="font-semibold text-primary hover:underline">Browse stores</Link>
-        </p>
+        <div role={backendState?.error ? 'alert' : undefined} className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
+          <p>{backendState?.error ?? 'Store details are not available.'}</p>
+          {backendState?.error && (
+            <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)} className="mt-3 font-semibold text-primary underline">
+              Try again
+            </button>
+          )}
+          <p className="mt-3">
+            <Link to="/stores" className="font-semibold text-primary hover:underline">Browse stores</Link>
+          </p>
+        </div>
       </MarketplacePage>
     );
   }

@@ -16,7 +16,7 @@ import type { BackendReview } from '../../../services/manal/reviewService';
 
 function ProductPage() {
   const { products: demoProducts, stores: demoStores } = useDemoData();
-  const { isDemo } = useAuthUser();
+  const { user: authUser, isDemo } = useAuthUser();
   const { productId } = useParams<{ productId: string }>();
 
   const [backendState, setBackendState] = useState<{
@@ -24,8 +24,14 @@ function ProductPage() {
     product: ProductType | null;
     store: Store | null;
     related: ProductType[];
+    error?: string;
   } | null>(null);
   const [backendReviews, setBackendReviews] = useState<BackendReview[]>([]);
+  const [reviewsError, setReviewsError] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [reviewSubmitError, setReviewSubmitError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (isDemo || !productId) return;
@@ -44,11 +50,17 @@ function ProductPage() {
           related: storeProducts.filter((item) => item.id !== foundProduct.id).slice(0, 4),
         });
       })
-      .catch(() => {
-        if (active) setBackendState({ productId, product: null, store: null, related: [] });
+      .catch((error: unknown) => {
+        if (active) setBackendState({
+          productId,
+          product: null,
+          store: null,
+          related: [],
+          error: error instanceof Error ? error.message : 'Product details could not be loaded.',
+        });
       });
     return () => { active = false; };
-  }, [isDemo, productId]);
+  }, [isDemo, productId, loadAttempt]);
 
   useEffect(() => {
     if (isDemo || !productId) return;
@@ -57,12 +69,16 @@ function ProductPage() {
       .then((reviews) => {
         if (!active) return;
         setBackendReviews(reviews);
+        setReviewsError('');
       })
-      .catch(() => {
-        if (active) setBackendReviews([]);
+      .catch((error: unknown) => {
+        if (active) {
+          setBackendReviews([]);
+          setReviewsError(error instanceof Error ? error.message : 'Reviews could not be loaded.');
+        }
       });
     return () => { active = false; };
-  }, [isDemo, productId]);
+  }, [isDemo, productId, loadAttempt]);
 
   const loadingProduct = !isDemo && Boolean(productId) && backendState?.productId !== productId;
   const product = isDemo
@@ -80,11 +96,12 @@ function ProductPage() {
     toggleFavorite,
     addToCart,
   } = useMarketplace();
-  const [selectedColorDraft, setSelectedColorDraft] = useState<{ productId: string; color: string } | null>(null);
-  const selectedColor = selectedColorDraft && selectedColorDraft.productId === product?.id
-    ? selectedColorDraft.color
-    : (product?.colors[0] ?? '');
-  const [quantity, setQuantity] = useState(1);
+  const [selectedVariantDraft, setSelectedVariantDraft] = useState<{ productId: string; variantId: string } | null>(null);
+  const productVariants = product?.variants ?? [];
+  const selectedVariantId = selectedVariantDraft && selectedVariantDraft.productId === product?.id
+    ? selectedVariantDraft.variantId
+    : productVariants[0]?.id;
+  const selectedVariant = productVariants.find((variant) => variant.id === selectedVariantId) ?? null;
   const [added, setAdded] = useState(false);
   const [ratingMessage, setRatingMessage] = useState('');
   const isFavorite = product ? favoriteProductIds.includes(product.id) : false;
@@ -115,32 +132,59 @@ function ProductPage() {
     return (
       <MarketplacePage>
         <p className="my-12 rounded-xl bg-white p-8 text-center text-sm text-gray-500">
-          Product details are not available.{' '}
+          {backendState?.error ?? 'Product details are not available.'}{' '}
           <Link to="/shop" className="font-semibold text-primary hover:underline">Browse products</Link>
+          {backendState?.error && (
+            <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)} className="ml-3 font-semibold text-primary underline">
+              Try again
+            </button>
+          )}
         </p>
       </MarketplacePage>
     );
   }
 
-  function handleAddToCart() {
-    if (!product) return;
-    addToCart(product.id, quantity, selectedColor);
+  async function handleAddToCart() {
+    if (!product || !selectedVariant) return;
+    if (!await addToCart(
+      product.id,
+      1,
+      selectedVariant.optionValue,
+      selectedVariant.id,
+      selectedVariant.optionName,
+    )) return;
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
   }
 
   async function handleRateProduct(rating: number) {
     if (!product) return;
-    if (isDemo) {
+    if (isDemo || !authUser) {
       setRatingMessage('Sign in to submit a review.');
+      setReviewSubmitError(true);
       return;
     }
+    setReviewSaving(true);
+    setRatingMessage('');
+    setReviewSubmitError(false);
     try {
-      await createBackendReview(product.id, { rating });
+      await createBackendReview(product.id, {
+        rating,
+        comment: reviewComment.trim() || undefined,
+      });
       setRatingMessage('Thanks! Your review was saved.');
-      setBackendReviews(await fetchBackendReviews(product.id));
+      setReviewComment('');
+      try {
+        setBackendReviews(await fetchBackendReviews(product.id));
+        setReviewsError('');
+      } catch (error) {
+        setReviewsError(error instanceof Error ? error.message : 'Reviews could not be refreshed.');
+      }
     } catch (error) {
       setRatingMessage(error instanceof Error ? error.message : 'Could not save your review.');
+      setReviewSubmitError(true);
+    } finally {
+      setReviewSaving(false);
     }
   }
 
@@ -183,20 +227,55 @@ function ProductPage() {
 
           {productRating && (
             <div className="rounded-xl border border-gray-200 bg-white p-4">
+              {reviewsError && <p role="alert" className="mb-2 text-xs text-rose-600">{reviewsError}</p>}
               <p className="text-sm font-bold text-gray-900">
                 {productRating.userRating === null ? 'Rate this product' : 'Your rating'}
               </p>
+              <label className="mt-2 block text-xs font-medium text-gray-700">
+                Review (optional)
+                <textarea
+                  value={reviewComment}
+                  onChange={(event) => setReviewComment(event.target.value)}
+                  maxLength={2000}
+                  rows={3}
+                  disabled={reviewSaving}
+                  className="mt-1 w-full resize-y rounded-lg border border-gray-200 p-2 text-sm outline-none focus:border-primary disabled:bg-gray-50"
+                  placeholder="Share your experience"
+                />
+              </label>
               <div className="mt-2">
                 <RatingStars
                   value={productRating.userRating ?? 0}
                   onChange={handleRateProduct}
                   size={22}
+                  disabled={reviewSaving}
                 />
               </div>
-              <p aria-live="polite" className={`mt-2 text-xs ${ratingMessage.includes('Could') || ratingMessage.includes('Sign') ? 'text-rose-600' : 'text-gray-500'}`}>
+              <p aria-live="polite" className={`mt-2 text-xs ${reviewSubmitError ? 'text-rose-600' : 'text-gray-500'}`}>
                 {ratingMessage || 'Choose a rating to review this product.'}
               </p>
+              {reviewSaving && <p role="status" className="mt-1 text-xs text-gray-500">Saving review...</p>}
+              {reviewsError && <p role="alert" className="mt-2 text-xs text-rose-600">{reviewsError}</p>}
             </div>
+          )}
+
+          {backendReviews.length > 0 && (
+            <section aria-label="Customer reviews" className="rounded-xl border border-gray-200 bg-white p-4">
+              <h2 className="text-sm font-bold text-gray-900">Customer reviews</h2>
+              <ul className="mt-3 divide-y divide-gray-100">
+                {backendReviews.map((review) => (
+                  <li key={review.Id_reviews} className="py-3 first:pt-0 last:pb-0">
+                    <RatingStars value={Number(review.rating)} />
+                    {review.comment && <p className="mt-1 text-sm text-gray-700">{review.comment}</p>}
+                    {review.created_at && (
+                      <p className="mt-1 text-[11px] text-gray-500">
+                        {new Date(review.created_at).toLocaleDateString()}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <div className="flex items-center gap-3">
@@ -207,67 +286,52 @@ function ProductPage() {
 
           <p className="text-sm leading-relaxed text-gray-600">{product.description}</p>
 
-          {product.colors.length > 0 && (
+          {productVariants.length > 0 && (
             <fieldset>
               <legend className="mb-2 text-xs font-bold text-gray-800">
-                Color: <span className="font-semibold text-gray-500">{selectedColor}</span>
+                {selectedVariant?.optionName ?? 'Product option'}: <span className="font-semibold text-gray-500">{selectedVariant?.optionValue}</span>
               </legend>
-              <div className="flex items-center gap-3">
-                {product.colors.map((color) => (
+              <div className="flex flex-wrap items-center gap-2">
+                {productVariants.map((variant) => (
                   <button
-                    key={color}
+                    key={variant.id}
                     type="button"
-                    title={color}
-                    aria-label={`Select ${color}`}
-                    aria-pressed={selectedColor === color}
-                    onClick={() => setSelectedColorDraft({ productId: product.id, color })}
-                    className={`h-7 w-7 rounded-full border border-gray-300 ${
-                      selectedColor === color ? 'ring-2 ring-primary ring-offset-2' : ''
+                    title={`${variant.optionName}: ${variant.optionValue}`}
+                    aria-label={`Select ${variant.optionName} ${variant.optionValue}`}
+                    aria-pressed={selectedVariant?.id === variant.id}
+                    disabled={variant.stock <= 0}
+                    onClick={() => setSelectedVariantDraft({ productId: product.id, variantId: variant.id })}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                      selectedVariant?.id === variant.id
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-gray-300 text-gray-700 hover:border-primary'
                     }`}
-                    style={{ backgroundColor: color.toLowerCase() }}
-                  />
+                  >
+                    {variant.optionValue}
+                  </button>
                 ))}
               </div>
             </fieldset>
           )}
 
-          <p className={`flex items-center gap-2 text-xs font-semibold ${product.stock > 0 ? 'text-green-700' : 'text-rose-600'}`}>
-            <span className={`inline-block h-2 w-2 rounded-full ${product.stock > 0 ? 'bg-green-600' : 'bg-rose-600'}`} />
-            {product.stock > 0 ? `In stock (${product.stock})` : 'Out of stock'}
+          <p className={`flex items-center gap-2 text-xs font-semibold ${selectedVariant && selectedVariant.stock > 0 ? 'text-green-700' : 'text-rose-600'}`}>
+            <span className={`inline-block h-2 w-2 rounded-full ${selectedVariant && selectedVariant.stock > 0 ? 'bg-green-600' : 'bg-rose-600'}`} />
+            {selectedVariant
+              ? selectedVariant.stock > 0 ? `In stock (${selectedVariant.stock})` : 'Out of stock'
+              : 'No selectable product options'}
           </p>
 
           <div className="space-y-2">
             <div className="flex gap-3">
-              <div className="flex h-11 items-center rounded-lg border border-gray-200 bg-white">
-                <button
-                  type="button"
-                  aria-label="Decrease quantity"
-                  disabled={quantity <= 1}
-                  onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-                  className="px-3 font-bold text-gray-600 disabled:opacity-40"
-                >
-                  −
-                </button>
-                <span className="px-2 text-sm font-bold text-gray-800" aria-live="polite">{quantity}</span>
-                <button
-                  type="button"
-                  aria-label="Increase quantity"
-                  disabled={quantity >= product.stock}
-                  onClick={() => setQuantity((current) => Math.min(product.stock, current + 1))}
-                  className="px-3 font-bold text-gray-600 disabled:opacity-40"
-                >
-                  +
-                </button>
-              </div>
               <button
                 type="button"
-                disabled={product.stock === 0}
+                disabled={!selectedVariant || selectedVariant.stock === 0}
                 onClick={handleAddToCart}
                 className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-lg text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
                   added ? 'bg-green-600' : 'bg-primary hover:bg-primary-dark'
                 }`}
               >
-                <ShoppingBag size={16} /> {added ? 'Added to bag' : `Add to bag · ${product.price * quantity} Mad`}
+                <ShoppingBag size={16} /> {added ? 'Added to bag' : `Add one variant · ${product.price} Mad`}
               </button>
               <button
                 type="button"

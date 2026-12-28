@@ -8,19 +8,6 @@ import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
 import type { StoreSettingsFormProps } from '../../../types/oussama';
 
-const STORE_CATEGORIES = [
-  'Tech',
-  'Fashion',
-  'Home',
-  'Beauty',
-  'Shoes',
-  'Handmade',
-  'Sports',
-  'Stationery',
-];
-
-const CITIES = ['Casablanca', 'Rabat', 'Marrakech', 'Fes', 'Tangier', 'Agadir'];
-
 const BRAND_COLORS = [
   '#2563EB',
   '#0F7A55',
@@ -32,10 +19,9 @@ const BRAND_COLORS = [
 ];
 
 function StoreSettingsForm({ store }: StoreSettingsFormProps) {
-  const { updateStore, resetDemoData } = useSeller();
+  const { updateStore } = useSeller();
 
   const [name, setName] = useState<string>(store.name);
-  const [category, setCategory] = useState<string>(store.category);
   const [city, setCity] = useState<string>(store.city);
   const [description, setDescription] = useState<string>(store.description);
   const [color, setColor] = useState<string>(store.color || '#2563EB');
@@ -43,14 +29,13 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
   const [banner, setBanner] = useState<string>(store.banner);
   const [shipping, setShipping] = useState<string>(store.shipping);
   const [freeShippingOver, setFreeShippingOver] = useState<string>(
-    String(store.freeShippingOver ?? 300)
+    store.freeShippingOver === undefined ? '' : String(store.freeShippingOver)
   );
-  const [returnPolicy, setReturnPolicy] = useState<string>(
-    store.returnPolicy ?? '14-day return policy on unopened items.'
-  );
-  const [email, setEmail] = useState<string>(store.email ?? 'contact@lumenaudio.test');
-  const [phone, setPhone] = useState<string>(store.phone ?? '+212 600 000 002');
+  const [returnPolicy, setReturnPolicy] = useState<string>(store.returnPolicy ?? '');
+  const [email, setEmail] = useState<string>(store.email ?? '');
+  const [phone, setPhone] = useState<string>(store.phone ?? '');
   const [error, setError] = useState<string>('');
+  const [saving, setSaving] = useState(false);
 
   const handleImageUpload = (
     e: ChangeEvent<HTMLInputElement>,
@@ -67,7 +52,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Store name cannot be empty.');
@@ -77,22 +62,30 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
       setError('Please add a short store description.');
       return;
     }
+    if (!city.trim()) {
+      setError('Please enter the store city.');
+      return;
+    }
 
     setError('');
-    updateStore({
+    setSaving(true);
+    try {
+      await updateStore({
       name: name.trim(),
-      category,
       city,
       description: description.trim(),
       color,
-      logo: logo.trim() || '/images/stores/lumen-logo.webp',
-      banner: banner.trim() || '/images/stores/lumen-banner.webp',
-      shipping: shipping.trim() || 'Ships in 2-3 days',
-      freeShippingOver: Number(freeShippingOver) || 0,
+      logo: logo.trim(),
+      banner: banner.trim(),
+      shipping: shipping.trim(),
+      freeShippingOver: freeShippingOver.trim() ? Number(freeShippingOver) : undefined,
       returnPolicy: returnPolicy.trim(),
       email: email.trim(),
       phone: phone.trim(),
-    });
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -110,13 +103,6 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={resetDemoData}
-          className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-600 hover:border-gray-300 self-start sm:self-auto cursor-pointer"
-        >
-          Restore Default Store
-        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -147,36 +133,14 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                  Category
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-primary"
-                >
-                  {STORE_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1.5">
                   City
                 </label>
-                <select
+                <input
+                  type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-primary"
-                >
-                  {CITIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="sm:col-span-2">
@@ -290,7 +254,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                   type="text"
                   value={shipping}
                   onChange={(e) => setShipping(e.target.value)}
-                  placeholder="Ships in 2-3 days"
+                  placeholder="Enter your shipping policy"
                   className="w-full h-10 px-3 rounded-lg border border-gray-200 text-sm outline-none focus:border-primary"
                 />
               </div>
@@ -304,6 +268,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                   min="0"
                   value={freeShippingOver}
                   onChange={(e) => setFreeShippingOver(e.target.value)}
+                  placeholder="No threshold"
                   className="w-full h-10 px-3 rounded-lg border border-gray-200 text-sm outline-none focus:border-primary"
                 />
               </div>
@@ -348,9 +313,10 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
             <div className="flex justify-end pt-3 border-t border-gray-100">
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-bold cursor-pointer"
+                disabled={saving}
+                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Save Store Settings
+                {saving ? 'Saving...' : 'Save Store Settings'}
               </button>
             </div>
           </div>
@@ -378,7 +344,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                 className="absolute top-3 left-3 text-[0.65rem] font-bold px-2.5 py-0.5 rounded-full text-white"
                 style={{ backgroundColor: color }}
               >
-                {category}
+                Independent store
               </span>
             </div>
 
@@ -407,7 +373,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                     <Eye size={13} />
                     {store.visits} visits
                   </span>
-                  <span>{store.followers} followers</span>
+                  {store.followers !== undefined && <span>{store.followers} followers</span>}
                 </div>
 
                 <div className="border-t border-gray-100 pt-3 space-y-1.5 text-xs text-gray-600">
@@ -418,7 +384,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                   <p className="flex items-center gap-2">
                     <Truck size={13} className="text-gray-400" />
                     <span>
-                      {shipping || 'Ships in 2-3 days'}
+                      {shipping || 'No shipping policy provided'}
                       {Number(freeShippingOver) > 0
                         ? ` · Free over ${freeShippingOver} Mad`
                         : ''}

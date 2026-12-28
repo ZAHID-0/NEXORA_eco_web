@@ -5,9 +5,10 @@ import { useAuthUser } from '../../../services/zahid/useAuthUser';
 interface RoleRouteProps {
   allowed: 'shopper' | 'seller';
   children: ReactNode;
+  requireAuth?: boolean;
 }
 
-export function RoleRoute({ allowed, children }: RoleRouteProps) {
+export function RoleRoute({ allowed, children, requireAuth = false }: RoleRouteProps) {
   const { user, loading } = useAuthUser();
 
   if (loading) {
@@ -18,9 +19,8 @@ export function RoleRoute({ allowed, children }: RoleRouteProps) {
     );
   }
 
-  // Require login or signup before entering the marketplace.
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return requireAuth ? <Navigate to="/login" replace /> : <>{children}</>;
   }
 
   if (allowed === 'seller') {

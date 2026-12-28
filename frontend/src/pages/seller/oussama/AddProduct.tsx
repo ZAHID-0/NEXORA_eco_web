@@ -1,23 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ArrowLeft, ImagePlus, Plus, X } from 'lucide-react';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import SellerLayout from '../../../components/oussama/SellerLayout';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
+import { fetchBackendCategories } from '../../../services/manal/categoryService';
 import type { ProductFormProps, ProductStatus } from '../../../types/oussama';
-
-const CATEGORIES = [
-  'Tech',
-  'Fashion',
-  'Home',
-  'Beauty',
-  'Shoes',
-  'Handmade',
-  'Sports',
-  'Stationery',
-  'Accessories',
-];
 
 const LABELS = [
   'None',
@@ -40,14 +29,12 @@ const SAMPLE_IMAGES = [
 ];
 
 function AddProductForm({ editingProduct }: ProductFormProps) {
-  const { store, setEditingProduct, addProduct, updateProduct, goToPage } = useSeller();
+  const { setEditingProduct, addProduct, updateProduct, goToPage } = useSeller();
 
   const isEditMode = Boolean(editingProduct);
 
   const [name, setName] = useState<string>(editingProduct?.name ?? '');
-  const [category, setCategory] = useState<string>(
-    editingProduct?.category ?? (store.category || 'Tech')
-  );
+  const [category, setCategory] = useState<string>(editingProduct?.category ?? '');
   const [description, setDescription] = useState<string>(
     editingProduct?.description ?? ''
   );
@@ -58,16 +45,31 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
     editingProduct?.oldPrice ? String(editingProduct.oldPrice) : ''
   );
   const [stock, setStock] = useState<string>(
-    editingProduct ? String(editingProduct.stock) : '10'
+    editingProduct ? String(editingProduct.stock) : ''
   );
-  const [label, setLabel] = useState<string>(editingProduct?.label ?? 'New');
+  const [label, setLabel] = useState<string>(editingProduct?.label ?? 'None');
   const [status, setStatus] = useState<ProductStatus>(editingProduct?.status ?? 'active');
-  const [colors, setColors] = useState<string[]>(editingProduct?.colors ?? ['Black']);
+  const [colors, setColors] = useState<string[]>(editingProduct?.colors ?? []);
   const [customColor, setCustomColor] = useState<string>('');
-  const [image, setImage] = useState<string>(
-    editingProduct?.image ?? '/images/products/headphones.webp'
-  );
+  const [image, setImage] = useState<string>(editingProduct?.image ?? '');
   const [error, setError] = useState<string>('');
+  const [saving, setSaving] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [categoriesError, setCategoriesError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetchBackendCategories()
+      .then((rows) => {
+        if (active) setCategories(rows.map((item) => item.name));
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setCategoriesError(loadError instanceof Error ? loadError.message : 'Categories could not be loaded.');
+        }
+      });
+    return () => { active = false; };
+  }, []);
 
   const toggleColor = (color: string) => {
     setColors((prev) =>
@@ -96,7 +98,7 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const numericPrice = Number(price);
     const numericOldPrice = oldPrice.trim() ? Number(oldPrice) : null;
@@ -106,41 +108,48 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
       setError('Please enter a product name.');
       return;
     }
-    if (Number.isNaN(numericPrice) || numericPrice <= 0) {
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       setError('Price must be greater than 0 Mad.');
       return;
     }
-    if (numericOldPrice !== null && numericOldPrice <= numericPrice) {
+    if (numericOldPrice !== null && (!Number.isFinite(numericOldPrice) || numericOldPrice <= numericPrice)) {
       setError('Compare-at price should be higher than the selling price.');
       return;
     }
-    if (Number.isNaN(numericStock) || numericStock < 0) {
-      setError('Stock cannot be negative.');
+    if (!stock.trim() || !Number.isInteger(numericStock) || numericStock < 0) {
+      setError('Enter a valid non-negative stock amount.');
+      return;
+    }
+    if (colors.length === 0) {
+      setError('Add at least one product option. The available service creates purchasable variants from these options.');
       return;
     }
 
     const payload = {
       name: name.trim(),
       category,
-      description:
-        description.trim() || `Thoughtfully crafted ${name.trim()} from ${store.name}.`,
+      description: description.trim(),
       price: numericPrice,
       oldPrice: numericOldPrice,
       stock: numericStock,
       label: label === 'None' ? null : label,
       status,
       colors,
-      image: image.trim() || '/images/products/headphones.webp',
+      image: image.trim(),
     };
 
-    if (editingProduct) {
-      updateProduct(editingProduct.id, payload);
+    setSaving(true);
+    setError('');
+    try {
+      const succeeded = editingProduct
+        ? await updateProduct(editingProduct.id, payload)
+        : await addProduct(payload);
+      if (!succeeded) return;
       setEditingProduct(null);
-    } else {
-      addProduct(payload);
+      goToPage('products');
+    } finally {
+      setSaving(false);
     }
-
-    goToPage('products');
   };
 
   const previewPrice = Number(price) || 0;
@@ -201,12 +210,14 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-primary"
               >
-                {CATEGORIES.map((cat) => (
+                <option value="">No category</option>
+                {categories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
                 ))}
               </select>
+              {categoriesError && <p role="alert" className="mt-1 text-[11px] text-rose-600">{categoriesError}</p>}
             </div>
 
             <div>
@@ -432,9 +443,10 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-bold cursor-pointer"
+              disabled={saving}
+              className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isEditMode ? 'Save Changes' : 'Publish Product'}
+              {saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Publish Product'}
             </button>
           </div>
         </form>

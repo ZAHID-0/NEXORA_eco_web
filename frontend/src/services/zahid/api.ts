@@ -30,12 +30,19 @@ export function notifyAuthUpdated(): void {
 export class ApiError extends Error {
   status: number;
   errors: Record<string, string[]>;
+  kind: 'network' | 'http' | 'invalid-response';
 
-  constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+  constructor(
+    status: number,
+    message: string,
+    errors: Record<string, string[]> = {},
+    kind: ApiError['kind'] = 'http',
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.kind = kind;
   }
 
   get fieldErrors(): Record<string, string> {
@@ -45,53 +52,97 @@ export class ApiError extends Error {
   }
 }
 
+function statusMessage(status: number): string {
+  if (status === 401) return 'Your session has expired. Please sign in again.';
+  if (status === 403) return 'You do not have permission to perform this action.';
+  if (status === 404) return 'The requested information was not found.';
+  if (status === 409) return 'This item already exists or conflicts with another action.';
+  if (status >= 500) return 'The service is temporarily unavailable. Please try again later.';
+  return 'The request could not be completed.';
+}
+
+function isSafeUserMessage(message: unknown): message is string {
+  return typeof message === 'string'
+    && message.trim().length > 0
+    && !/sql|exception|stack trace|\.php\b|vendor\/|line \d+/i.test(message);
+}
+
+function readValidationErrors(value: unknown): Record<string, string[]> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([field, messages]) => {
+      if (!Array.isArray(messages)) return [];
+      const safeMessages = messages.filter(isSafeUserMessage);
+      return safeMessages.length > 0 ? [[field, safeMessages]] : [];
+    }),
+  );
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAuthToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-    ...(options.headers as Record<string, string> | undefined),
-  };
+  const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   if (token) {
-    headers.Authorization = `Bearer ${token}`;
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (error) {
+    if (import.meta.env.DEV) console.error('NEXORA request failed before receiving a response.', error);
+    throw new ApiError(0, 'Unable to reach NEXORA. Check your connection and try again.', {}, 'network');
+  }
+
+  if (response.status === 401) {
+    clearAuthToken();
+  }
+
+  let responseText: string;
+  try {
+    responseText = await response.text();
+  } catch (error) {
+    if (import.meta.env.DEV) console.error('Unable to read the NEXORA response.', error);
+    throw new ApiError(0, 'Unable to receive a complete response from NEXORA. Please try again.', {}, 'network');
+  }
+  let data: unknown;
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText) as unknown;
+    } catch (error) {
+      if (import.meta.env.DEV) console.error('NEXORA returned a non-JSON response.', error);
+      if (response.ok) {
+        throw new ApiError(0, 'NEXORA returned an unexpected response. Please try again.', {}, 'invalid-response');
+      }
+    }
+  }
 
   if (!response.ok) {
-    let message = 'The request could not be completed.';
-    let errors: Record<string, string[]> = {};
-    try {
-      const errorData = (await response.json()) as {
-        message?: string;
-        errorMsg?: string;
-        errors?: Record<string, string[]>;
-      };
-      errors = errorData.errors ?? {};
-      const validationMessage = Object.values(errors).flat()[0];
-      message = validationMessage
-        ?? errorData.errorMsg
-        ?? (errorData.message && !/sql|exception|stack trace/i.test(errorData.message)
-          ? errorData.message
-          : 'The request could not be completed.');
-    } catch {
-      if (response.status === 401) message = 'Please sign in again.';
-      else if (response.status === 403) message = 'You do not have permission to perform this action.';
-      else if (response.status === 404) message = 'The requested information was not found.';
-      else if (response.status === 409) message = 'This item already exists or conflicts with another action.';
-      else if (response.status >= 500) message = 'The server is temporarily unavailable. Please try again.';
-    }
+    const errorData = data && typeof data === 'object'
+      ? data as { message?: unknown; errorMsg?: unknown; errors?: unknown }
+      : {};
+    const errors = readValidationErrors(errorData.errors);
+    const fieldMessage = Object.values(errors).flat()[0];
+    const businessMessage = response.status < 500
+      ? (isSafeUserMessage(errorData.errorMsg) ? errorData.errorMsg : undefined)
+        ?? (isSafeUserMessage(errorData.message) ? errorData.message : undefined)
+      : undefined;
 
-    if (response.status === 401) {
-      clearAuthToken();
-    }
-
-    throw new ApiError(response.status, message, errors);
+    throw new ApiError(
+      response.status,
+      fieldMessage ?? businessMessage ?? statusMessage(response.status),
+      errors,
+    );
   }
 
-  return response.json() as Promise<T>;
+  if (response.status === 204 || !responseText) return undefined as T;
+  return data as T;
 }

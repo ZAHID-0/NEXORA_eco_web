@@ -16,6 +16,14 @@ export interface Product {
   status?: string;
   rating?: number;
   ratingCount?: number;
+  variants?: ProductVariantOption[];
+}
+
+export interface ProductVariantOption {
+  id: string;
+  optionName: string;
+  optionValue: string;
+  stock: number;
 }
 
 export interface ProductRatingSummary {
@@ -39,7 +47,7 @@ export interface Store {
   logo: string;
   banner: string;
   visits: number;
-  followers: number;
+  followers?: number;
   createdAt?: string;
   shipping?: string;
 }
@@ -91,29 +99,31 @@ export interface CartLine {
   productId: string;
   quantity: number;
   variant?: string;
+  variantName?: string;
+  variantId?: string;
 }
 
 export interface MarketplaceContextValue {
   favoriteProductIds: string[];
   followedStoreIds: string[];
   cartItems: CartLine[];
-  savedItems: CartLine[];
+  bagLoading: boolean;
+  bagError: string | null;
   ratingsByProductId: Record<string, number>;
   ratingError: string | null;
-  toggleFavorite: (productId: string) => void;
-  toggleFollow: (storeId: string) => void;
-  addToCart: (productId: string, quantity?: number, variant?: string) => void;
-  updateCartQuantity: (productId: string, quantity: number, variant?: string) => void;
-  removeFromCart: (productId: string, variant?: string) => void;
-  saveForLater: (productId: string, variant?: string) => void;
-  moveToCart: (productId: string, variant?: string) => void;
-  removeSavedItem: (productId: string, variant?: string) => void;
-  rateProduct: (productId: string, rating: number) => boolean;
-  getProductRating: (
+  reloadBag: () => Promise<void>;
+  toggleFavorite: (productId: string) => Promise<boolean>;
+  toggleFollow: (storeId: string) => Promise<boolean>;
+  addToCart: (
     productId: string,
-    baseRating: number,
-    baseRatingCount: number,
-  ) => ProductRatingDisplay;
+    quantity?: number,
+    variant?: string,
+    variantId?: string,
+    variantName?: string,
+  ) => Promise<boolean>;
+  removeFromCart: (productId: string, variant?: string, variantId?: string) => Promise<boolean>;
+  clearCart: () => Promise<boolean>;
+  getProductRating: (baseRating: number, baseRatingCount: number) => ProductRatingDisplay;
 }
 
 export interface MarketplaceProviderProps {
@@ -215,12 +225,35 @@ export interface BackendOrder {
     Id_stores: number;
     name: string;
   } | null;
+  orderItems?: Array<{
+    product_id: number;
+    product_variant_id: number;
+    quantity: number;
+    unit_price: number | string;
+    total: number | string;
+    variant?: {
+      option_name?: string | null;
+      option_value?: string | null;
+      product?: {
+        name?: string;
+        image?: string | null;
+      } | null;
+    } | null;
+  }>;
   order_items?: Array<{
     product_id: number;
     product_variant_id: number;
     quantity: number;
     unit_price: number | string;
     total: number | string;
+    variant?: {
+      option_name?: string | null;
+      option_value?: string | null;
+      product?: {
+        name?: string;
+        image?: string | null;
+      } | null;
+    } | null;
   }>;
 }
 
