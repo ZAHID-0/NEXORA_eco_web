@@ -45,7 +45,7 @@ function Home() {
 
   const stores = isDemo ? demoStores : backendStores;
   const products = isDemo ? demoProducts : backendProducts;
-  const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category)))];
+  const categories = ['Everything', ...Array.from(new Set(products.map((product) => product.category).filter(Boolean)))];
   const searchTerm = search.trim().toLowerCase();
 
   const mostVisited = [...stores]

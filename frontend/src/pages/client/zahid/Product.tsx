@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Heart, ShoppingBag, Truck } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import storeLogoPlaceholder from '../../../assets/placeholders/store-logo.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import { MarketplacePage, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import RatingStars from '../../../components/zahid/common/RatingStars';
-import { fetchBackendProduct, fetchBackendStoreProducts } from '../../../services/oussama/productService';
+import { fetchBackendProduct, fetchBackendProducts, fetchBackendStoreProducts } from '../../../services/oussama/productService';
 import { fetchBackendStore } from '../../../services/manal/storeService';
 import {
   createBackendReview,
@@ -24,6 +24,18 @@ function ProductPage() {
   const { products: demoProducts, stores: demoStores } = useDemoData();
   const { user: authUser, isDemo } = useAuthUser();
   const { productId } = useParams<{ productId: string }>();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isDemo || productId) return;
+    let active = true;
+    fetchBackendProducts()
+      .then((list) => {
+        if (active && list[0]) navigate(`/product/${list[0].id}`, { replace: true });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isDemo, productId, navigate]);
 
   const [backendState, setBackendState] = useState<{
     productId: string;
@@ -361,7 +373,6 @@ function ProductPage() {
                       : 'A review is available after a completed, paid order.'))}
               </p>
               {reviewSaving && <p role="status" className="mt-1 text-xs text-gray-500">Saving review...</p>}
-              {reviewsError && <p role="alert" className="mt-2 text-xs text-rose-600">{reviewsError}</p>}
               {userReview && (
                 <button
                   type="button"

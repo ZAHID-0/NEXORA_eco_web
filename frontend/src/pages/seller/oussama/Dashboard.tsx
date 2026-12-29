@@ -132,7 +132,7 @@ function DashboardContent() {
               )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1">
-              Welcome back, {store.name}
+              Welcome back, {store.name || 'Seller'}
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
               {analyticsAvailable ? 'Here is how your shop is performing this month.' : 'Manage products and orders. Sales and audience analytics are not available.'}

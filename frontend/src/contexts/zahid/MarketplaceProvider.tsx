@@ -176,11 +176,12 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
     }
 
     setFavoriteOwnerId(userId ?? null);
-    setFavoriteProductIds((current) => favoriteOwnerId !== userId
-      ? [productId]
-      : isFavorite
-        ? current.filter((id) => id !== productId)
-        : [...current, productId]);
+    setFavoriteProductIds((current) => {
+      const base = favoriteOwnerId === userId ? current : [];
+      return isFavorite
+        ? base.filter((id) => id !== productId)
+        : base.includes(productId) ? base : [...base, productId];
+    });
     return true;
   }
 
@@ -197,11 +198,12 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
       return false;
     }
     setFollowOwnerId(userId ?? null);
-    setFollowedStoreIds((current) => followOwnerId !== userId
-      ? [storeId]
-      : isFollowing
-        ? current.filter((id) => id !== storeId)
-        : [...current, storeId]);
+    setFollowedStoreIds((current) => {
+      const base = followOwnerId === userId ? current : [];
+      return isFollowing
+        ? base.filter((id) => id !== storeId)
+        : base.includes(storeId) ? base : [...base, storeId];
+    });
     return true;
   }
 

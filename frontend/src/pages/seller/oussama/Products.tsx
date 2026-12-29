@@ -33,7 +33,7 @@ function ProductsContent() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const perPage = 6;
-  const categories = ['All', ...Array.from(new Set(products.map((p) => p.category)))];
+  const categories = ['All', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
 
   const counts = {
     all: products.length,

@@ -46,7 +46,7 @@ function Shop() {
   const stores = isDemo ? demoStores : backendStores;
   const isLoading = !isDemo && !loaded;
 
-  const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category)))];
+  const categories = ['All products', ...Array.from(new Set(products.map((product) => product.category).filter(Boolean)))];
   const requestedCategory = searchParams.get('category');
   const selectedCategory = categories.find((category) => (
     category.toLowerCase() === requestedCategory?.toLowerCase()

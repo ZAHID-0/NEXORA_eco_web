@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
 import { CategoryPills, MarketplacePage, Pagination, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
 import { StoreLayout } from '../../../components/zahid/stores/ZahidStore';
 import { fetchBackendStoreProducts } from '../../../services/oussama/productService';
-import { fetchBackendStore } from '../../../services/manal/storeService';
+import { fetchBackendStore, fetchBackendStores } from '../../../services/manal/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { Product, Store, StoreTab } from '../../../types/zahid';
 
@@ -15,6 +15,18 @@ function StorePage() {
   const { products: demoProducts, stores: demoStores } = useDemoData();
   const { isDemo } = useAuthUser();
   const { storeId } = useParams<{ storeId: string }>();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isDemo || storeId) return;
+    let active = true;
+    fetchBackendStores()
+      .then((list) => {
+        if (active && list[0]) navigate(`/store/${list[0].id}`, { replace: true });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isDemo, storeId, navigate]);
 
   const [backendState, setBackendState] = useState<{
     storeId: string;
@@ -55,7 +67,7 @@ function StorePage() {
     ? demoProducts.filter((product) => product.storeId === store?.id)
     : (backendState && backendState.storeId === storeId ? backendState.products : []);
 
-  const categories = ['All', ...Array.from(new Set(storeProducts.map((product) => product.category)))];
+  const categories = ['All', ...Array.from(new Set(storeProducts.map((product) => product.category).filter(Boolean)))];
 
   const filteredProducts = storeProducts.filter(
     (product) => selectedCategory === 'All' || product.category.toLowerCase() === selectedCategory.toLowerCase(),
