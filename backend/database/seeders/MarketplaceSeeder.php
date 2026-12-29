@@ -7,6 +7,7 @@ use App\Models\Manal\Seller;
 use App\Models\Manal\Store;
 use App\Models\Oussama\Address;
 use App\Models\Oussama\OrderItem;
+use App\Models\Oussama\Payment;
 use App\Models\Oussama\Product;
 use App\Models\Oussama\ProductVariant;
 use App\Models\Zahid\Order;
@@ -131,6 +132,8 @@ class MarketplaceSeeder extends Seeder
         ];
 
         $firstProduct = null;
+        $firstVariant = null;
+        $firstStore = null;
 
         foreach ($storesConfig as $config) {
             $sellerUser = User::firstOrCreate(
@@ -153,6 +156,10 @@ class MarketplaceSeeder extends Seeder
                 ])
             );
 
+            if (! $firstStore) {
+                $firstStore = $store;
+            }
+
             DB::table('store_owners')->updateOrInsert(
                 ['Id_stores' => $store->Id_stores, 'user_id' => $sellerUser->id],
                 ['created_at' => now()]
@@ -172,6 +179,7 @@ class MarketplaceSeeder extends Seeder
                 unset($pData['colors']);
                 $catName = $pData['category'];
                 unset($pData['category']);
+                $stock = (int) $pData['stock'];
 
                 $product = Product::firstOrCreate(
                     [
@@ -188,12 +196,30 @@ class MarketplaceSeeder extends Seeder
                     $firstProduct = $product;
                 }
 
-                foreach ($colors as $color) {
-                    ProductVariant::firstOrCreate([
-                        'product_id' => $product->id,
-                        'option_name' => 'color',
-                        'option_value' => $color,
-                    ]);
+                $variantOptions = count($colors) > 0
+                    ? array_map(static fn (string $color) => ['option_name' => 'color', 'option_value' => $color], $colors)
+                    : [['option_name' => 'option', 'option_value' => 'Standard']];
+
+                foreach ($variantOptions as $opt) {
+                    $variant = ProductVariant::firstOrCreate(
+                        [
+                            'product_id' => $product->id,
+                            'option_name' => $opt['option_name'],
+                            'option_value' => $opt['option_value'],
+                        ],
+                        [
+                            'stock' => $stock,
+                        ]
+                    );
+
+                    if ($variant->stock === 0 && $stock > 0) {
+                        $variant->stock = $stock;
+                        $variant->save();
+                    }
+
+                    if (! $firstVariant) {
+                        $firstVariant = $variant;
+                    }
                 }
             }
         }
@@ -210,7 +236,7 @@ class MarketplaceSeeder extends Seeder
         );
         Shopper::firstOrCreate(['user_id' => $shopperUser->id]);
 
-        Address::firstOrCreate(
+        $address = Address::firstOrCreate(
             [
                 'user_id' => $shopperUser->id,
                 'label' => 'Home',
@@ -224,22 +250,39 @@ class MarketplaceSeeder extends Seeder
             ]
         );
 
-        if ($firstProduct && ! Order::where('user_id', $shopperUser->id)->exists()) {
+        if ($firstProduct && $firstVariant && $firstStore && ! Order::where('user_id', $shopperUser->id)->exists()) {
             $order = Order::create([
                 'user_id' => $shopperUser->id,
+                'store_id' => $firstStore->Id_stores,
                 'subtotal' => $firstProduct->price,
                 'shipping_fee' => 30,
                 'total' => $firstProduct->price + 30,
-                'country' => 'Morocco',
-                'status' => 'delivered',
+                'country' => $address->country,
+                'shipping_name' => $shopperUser->name,
+                'shipping_street' => $address->street,
+                'shipping_city' => $address->city,
+                'shipping_postal_code' => $address->postal_code,
+                'status' => 'completed',
                 'tracking_number' => 'NX-DEMO01',
             ]);
 
             OrderItem::create([
                 'order_id' => $order->id,
                 'product_id' => $firstProduct->id,
+                'product_variant_id' => $firstVariant->id,
                 'quantity' => 1,
+                'unit_price' => $firstProduct->price,
                 'total' => $firstProduct->price,
+            ]);
+
+            Payment::create([
+                'order_id' => $order->id,
+                'provider' => 'cod',
+                'provider_reference' => 'COD-DEMO01',
+                'amount' => $order->total,
+                'currency' => 'MAD',
+                'status' => 'paid',
+                'paid_at' => now(),
             ]);
         }
     }

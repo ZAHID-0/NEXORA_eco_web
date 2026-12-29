@@ -48,7 +48,7 @@ function Account() {
       .then((rows) => {
         if (!active) return;
         setBackendOrdersCount(
-          rows.filter((order) => order.status === 'processing' || order.status === 'in_transit').length,
+          rows.filter((order) => order.status === 'processing' || order.status === 'in_transit' || order.status === 'shipped').length,
         );
       })
       .catch(() => {

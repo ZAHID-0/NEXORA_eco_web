@@ -87,7 +87,7 @@ function SellerLayout({ currentPage, children }: SellerLayoutProps) {
                     {store.name || 'No store yet'}
                   </p>
                   <p className="text-[0.7rem] text-gray-500 truncate">
-                    {store.name ? `${store.category} · ${store.city}` : user?.name ?? ''}
+                    {store.name ? [store.category, store.city].filter(Boolean).join(' · ') : user?.name ?? ''}
                   </p>
                 </div>
               </div>
