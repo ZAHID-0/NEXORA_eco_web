@@ -36,9 +36,6 @@ class ReviewController extends Controller
 
         $hasPurchased = Order::where('user_id', $request->user()->id)
             ->where('status', 'completed')
-            ->whereHas('payments', function ($query) {
-                $query->where('status', 'paid');
-            })
             ->whereHas('orderItems', function ($query) use ($selectedProduct) {
                 $query->where('product_id', $selectedProduct->id);
             })

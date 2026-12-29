@@ -58,14 +58,14 @@ class AuthController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if ($user && $user->is_active && Hash::check($validated['password'], $user->password)) {
-            $role = $user->seller()->exists() ? 'seller' : 'shopper';
-            $token = $user->createToken('auth_token')->plainTextToken;
-
-            return ['user' => array_merge($user->toArray(), ['role' => $role]), 'token' => $token];
+        if (! $user || ! $user->is_active || ! Hash::check($validated['password'], $user->password)) {
+            return response()->json(['message' => 'Invalid credentials'], 401);
         }
 
-        return response()->json(['message' => 'Invalid credentials'], 401);
+        $role = $user->seller()->exists() ? 'seller' : 'shopper';
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return ['user' => array_merge($user->toArray(), ['role' => $role]), 'token' => $token];
     }
 
     public function logout(Request $request)

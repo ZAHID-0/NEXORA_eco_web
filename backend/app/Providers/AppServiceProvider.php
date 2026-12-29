@@ -19,6 +19,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $this->loadMigrationsFrom([
+            database_path('migrations/Manal'),
+            database_path('migrations/Oussama'),
+            database_path('migrations/Zahid'),
+        ]);
     }
 }

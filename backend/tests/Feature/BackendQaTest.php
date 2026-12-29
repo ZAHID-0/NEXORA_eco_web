@@ -421,8 +421,8 @@ class BackendQaTest extends TestCase
             'provider' => 'test',
             'amount' => 100,
             'currency' => 'MAD',
-            'status' => 'paid',
-            'paid_at' => now(),
+            'status' => 'pending',
+            'paid_at' => null,
         ]);
         $variant = $product->variants()->firstOrFail();
         OrderItem::create([
@@ -434,13 +434,19 @@ class BackendQaTest extends TestCase
             'total' => 100,
         ]);
 
-        $this->postJson('/api/products/'.$product->id.'/reviews', [
+        $reviewResponse = $this->postJson('/api/products/'.$product->id.'/reviews', [
             'rating' => 5,
-            'comment' => 'Great',
-        ])->assertCreated();
+        ])->assertCreated()
+            ->assertJsonPath('review.rating', 5)
+            ->assertJsonPath('review.comment', null);
         $this->postJson('/api/products/'.$product->id.'/reviews', [
             'rating' => 4,
         ])->assertConflict();
+        $reviewId = $reviewResponse->json('review.Id_reviews');
+        $this->putJson('/api/reviews/'.$reviewId, ['rating' => 4])
+            ->assertOk()
+            ->assertJsonPath('review.rating', 4);
+        $this->deleteJson('/api/reviews/'.$reviewId)->assertOk();
     }
 
     public function test_payments_are_owner_scoped_and_match_order_total(): void
