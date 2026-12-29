@@ -15,8 +15,7 @@ class OrderController extends Controller
 {
     public function index(Request $request)
     {
-        $storeIds = DB::table('store_owners')
-            ->where('user_id', $request->user()->id)
+        $storeIds = Store::whereHas('seller', fn ($query) => $query->where('user_id', $request->user()->id))
             ->pluck('Id_stores');
 
         return Order::query()
@@ -128,10 +127,8 @@ class OrderController extends Controller
     public function show(Request $request, Order $order)
     {
         $isPurchaser = (int) $order->user_id === (int) $request->user()->id;
-        $isStoreOwner = DB::table('store_owners')
-            ->where('Id_stores', $order->store_id)
-            ->where('user_id', $request->user()->id)
-            ->exists();
+        $isStoreOwner = Store::with('seller')->find($order->store_id)
+            ?->isOwnedBy((int) $request->user()->id) ?? false;
 
         if (! $isPurchaser && ! $isStoreOwner) {
             abort(403);
@@ -152,10 +149,8 @@ class OrderController extends Controller
                 ->findOrFail($order->id);
             $userId = (int) $request->user()->id;
             $isPurchaser = (int) $lockedOrder->user_id === $userId;
-            $isStoreOwner = DB::table('store_owners')
-                ->where('Id_stores', $lockedOrder->store_id)
-                ->where('user_id', $userId)
-                ->exists();
+            $isStoreOwner = Store::with('seller')->find($lockedOrder->store_id)
+                ?->isOwnedBy($userId) ?? false;
             $nextStatus = $validated['status'];
 
             if (! $isPurchaser && ! $isStoreOwner) {

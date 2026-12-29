@@ -22,23 +22,8 @@ class MarketplaceSeeder extends Seeder
 
     public function run(): void
     {
-        // 1. Seed categories
-        $categoryData = [
-            ['name' => 'Tech', 'slug' => 'tech', 'category_type' => 'both'],
-            ['name' => 'Fashion', 'slug' => 'fashion', 'category_type' => 'both'],
-            ['name' => 'Accessories', 'slug' => 'accessories', 'category_type' => 'product'],
-            ['name' => 'Home', 'slug' => 'home', 'category_type' => 'both'],
-            ['name' => 'Beauty', 'slug' => 'beauty', 'category_type' => 'product'],
-            ['name' => 'Shoes', 'slug' => 'shoes', 'category_type' => 'product'],
-            ['name' => 'Handmade', 'slug' => 'handmade', 'category_type' => 'product'],
-            ['name' => 'Sports', 'slug' => 'sports', 'category_type' => 'product'],
-            ['name' => 'Stationery', 'slug' => 'stationery', 'category_type' => 'product'],
-        ];
-
-        $categories = [];
-        foreach ($categoryData as $row) {
-            $categories[$row['name']] = Category::firstOrCreate(['slug' => $row['slug']], $row);
-        }
+        $this->call(CategorySeeder::class);
+        $categories = Category::all()->keyBy('name');
 
         // 2. Seed 3 real stores with their own real seller accounts (shared password: nexora123)
         $storesConfig = [
@@ -59,7 +44,7 @@ class MarketplaceSeeder extends Seeder
                     'free_shipping_threshold' => 300.00,
                     'visit_count' => 1240,
                 ],
-                'categories' => ['Tech', 'Sports', 'Stationery'],
+                'category' => 'Tech',
                 'products' => [
                     ['name' => 'Studio Headphones', 'category' => 'Tech', 'price' => 129, 'old_price' => 159, 'colors' => ['Black', 'White', 'Blue'], 'stock' => 24, 'image_url' => '/images/products/headphones.webp', 'description' => 'Over-ear headphones with 40 hours of battery and a soft, balanced sound.', 'label' => 'Bestseller'],
                     ['name' => 'Wireless Earbuds', 'category' => 'Tech', 'price' => 79, 'old_price' => null, 'colors' => ['Black', 'White'], 'stock' => 41, 'image_url' => '/images/products/earbuds.webp', 'description' => 'Compact earbuds with noise reduction and a pocket-size charging case.', 'label' => 'New'],
@@ -88,7 +73,7 @@ class MarketplaceSeeder extends Seeder
                     'free_shipping_threshold' => 300.00,
                     'visit_count' => 980,
                 ],
-                'categories' => ['Fashion', 'Accessories', 'Shoes', 'Beauty', 'Stationery'],
+                'category' => 'Fashion',
                 'products' => [
                     ['name' => 'Linen Shirt', 'category' => 'Fashion', 'price' => 48, 'old_price' => null, 'colors' => ['White', 'Sand', 'Olive'], 'stock' => 30, 'image_url' => '/images/products/shirt.webp', 'description' => 'Relaxed shirt in washed linen, soft from the first wear.', 'label' => null],
                     ['name' => 'Canvas Tote Bag', 'category' => 'Accessories', 'price' => 32, 'old_price' => 40, 'colors' => ['Natural', 'Black'], 'stock' => 52, 'image_url' => '/images/products/tote.webp', 'description' => 'Heavy canvas tote with an inner pocket.', 'label' => 'Member favorite'],
@@ -117,7 +102,7 @@ class MarketplaceSeeder extends Seeder
                     'free_shipping_threshold' => 300.00,
                     'visit_count' => 870,
                 ],
-                'categories' => ['Home', 'Beauty', 'Handmade'],
+                'category' => 'Home',
                 'products' => [
                     ['name' => 'Ceramic Table Lamp', 'category' => 'Home', 'price' => 64, 'old_price' => null, 'colors' => ['White', 'Terracotta'], 'stock' => 12, 'image_url' => '/images/products/lamp.webp', 'description' => 'Hand-glazed ceramic base with a linen shade.', 'label' => 'Small batch'],
                     ['name' => 'Woven Basket', 'category' => 'Home', 'price' => 28, 'old_price' => null, 'colors' => ['Natural'], 'stock' => 35, 'image_url' => '/images/products/basket.webp', 'description' => 'Seagrass basket, perfect for storage or plants.', 'label' => null],
@@ -151,10 +136,15 @@ class MarketplaceSeeder extends Seeder
                 ['slug' => $config['store']['slug']],
                 array_merge($config['store'], [
                     'seller_id' => $seller->id,
+                    'Id_categories' => $categories[$config['category']]->Id_categories,
                     'contact_email' => $config['seller_email'],
                     'contact_phone' => $config['phone'],
                 ])
             );
+            if (! $store->Id_categories) {
+                $store->Id_categories = $categories[$config['category']]->Id_categories;
+                $store->save();
+            }
 
             if (! $firstStore) {
                 $firstStore = $store;
@@ -164,15 +154,6 @@ class MarketplaceSeeder extends Seeder
                 ['Id_stores' => $store->Id_stores, 'user_id' => $sellerUser->id],
                 ['created_at' => now()]
             );
-
-            foreach ($config['categories'] as $catName) {
-                if (isset($categories[$catName])) {
-                    DB::table('store_categories')->updateOrInsert(
-                        ['Id_stores' => $store->Id_stores, 'Id_categories' => $categories[$catName]->Id_categories],
-                        ['created_at' => now()]
-                    );
-                }
-            }
 
             foreach ($config['products'] as $pData) {
                 $colors = $pData['colors'];

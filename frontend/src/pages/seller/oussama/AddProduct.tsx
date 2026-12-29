@@ -61,7 +61,9 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
     let active = true;
     fetchBackendCategories()
       .then((rows) => {
-        if (active) setCategories(rows.map((item) => item.name));
+        if (active) setCategories(rows
+          .filter((item) => item.category_type === 'product' || item.category_type === 'both')
+          .map((item) => item.name));
       })
       .catch((loadError: unknown) => {
         if (active) {
@@ -203,14 +205,15 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
 
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                Category
+                Category *
               </label>
               <select
+                required
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-primary"
               >
-                <option value="">No category</option>
+                <option value="">Select a category</option>
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
@@ -218,6 +221,9 @@ function AddProductForm({ editingProduct }: ProductFormProps) {
                 ))}
               </select>
               {categoriesError && <p role="alert" className="mt-1 text-[11px] text-rose-600">{categoriesError}</p>}
+              {!categoriesError && categories.length === 0 && (
+                <p className="mt-1 text-[11px] text-amber-700">No product categories are available.</p>
+              )}
             </div>
 
             <div>

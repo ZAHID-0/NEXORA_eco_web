@@ -41,6 +41,7 @@ export interface SellerStore {
   id: string;
   name: string;
   category: string;
+  categoryId?: string;
   city: string;
   description: string;
   logo: string;

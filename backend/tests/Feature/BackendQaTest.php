@@ -79,7 +79,7 @@ class BackendQaTest extends TestCase
         $this->postJson('/api/categories', [
             'name' => 'Electronics',
             'slug' => 'electronics',
-            'category_type' => 'general',
+            'category_type' => 'product',
         ])->assertCreated();
 
         $shopper = $this->createShopper('shopper@example.test');
@@ -87,7 +87,7 @@ class BackendQaTest extends TestCase
         $this->postJson('/api/categories', [
             'name' => 'Other',
             'slug' => 'other',
-            'category_type' => 'general',
+            'category_type' => 'product',
         ], )->assertForbidden();
     }
 
@@ -131,14 +131,14 @@ class BackendQaTest extends TestCase
         $category = Category::create([
             'name' => 'Shoes',
             'slug' => 'shoes',
-            'category_type' => 'general',
+            'category_type' => 'product',
         ]);
         $store = Store::create([
+            'Id_categories' => $category->Id_categories,
             'name' => 'Relation Store',
             'slug' => 'relation-store',
             'city' => 'Casablanca',
         ]);
-        $store->categories()->attach($category->Id_categories);
 
         $product = Product::create([
             'Id_stores' => $store->Id_stores,
@@ -181,7 +181,7 @@ class BackendQaTest extends TestCase
         $this->assertTrue($variant->bagItems->contains($bag));
         $this->assertTrue($variant->product->is($product));
         $this->assertTrue($product->store->is($store));
-        $this->assertTrue($store->categories->contains($category));
+        $this->assertTrue($store->category->is($category));
         $this->assertTrue($store->products->contains($product));
         $this->assertTrue($product->variants->contains($variant));
 
@@ -485,15 +485,20 @@ class BackendQaTest extends TestCase
             ->assertJsonPath('followedStoreIds', []);
     }
 
-    public function test_store_owners_and_categories_can_be_managed_by_existing_owners(): void
+    public function test_store_has_one_owner_and_one_store_category(): void
     {
         $store = $this->createStoreAndOwner('principal-store-owner@example.test');
         $principal = User::where('email', 'principal-store-owner@example.test')->firstOrFail();
-        $coOwner = $this->createSellerUser('co-owner@example.test');
+        $legacyCoOwner = $this->createSellerUser('legacy-co-owner@example.test');
+        DB::table('store_owners')->insert([
+            'Id_stores' => $store->Id_stores,
+            'user_id' => $legacyCoOwner->id,
+            'created_at' => now(),
+        ]);
         $category = Category::create([
             'name' => 'QA Category',
             'slug' => 'qa-category-'.uniqid(),
-            'category_type' => 'product',
+            'category_type' => 'both',
         ]);
         Sanctum::actingAs($principal);
 
@@ -501,29 +506,48 @@ class BackendQaTest extends TestCase
             ->assertOk()
             ->assertJsonPath('principal_owner_user_id', $principal->id)
             ->assertJsonCount(1, 'owners');
-        $this->postJson('/api/stores/'.$store->Id_stores.'/owners/'.$coOwner->id)
-            ->assertCreated();
+        $this->postJson('/api/stores/'.$store->Id_stores.'/owners/'.$principal->id)
+            ->assertConflict();
         $this->getJson('/api/stores/'.$store->Id_stores.'/owners')
             ->assertOk()
-            ->assertJsonCount(2, 'owners');
+            ->assertJsonCount(1, 'owners');
         $this->deleteJson('/api/stores/'.$store->Id_stores.'/owners/'.$principal->id)
             ->assertUnprocessable();
-        $this->deleteJson('/api/stores/'.$store->Id_stores.'/owners/'.$coOwner->id)
-            ->assertOk();
 
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')
             ->assertOk()
             ->assertJsonCount(0, 'categories');
         $this->postJson('/api/stores/'.$store->Id_stores.'/categories/'.$category->Id_categories)
-            ->assertCreated();
+            ->assertOk();
+        $productOnlyCategory = Category::create([
+            'name' => 'Product-only category',
+            'slug' => 'product-only-category-'.uniqid(),
+            'category_type' => 'product',
+        ]);
+        $this->postJson('/api/stores/'.$store->Id_stores.'/categories/'.$productOnlyCategory->Id_categories)
+            ->assertUnprocessable();
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')
             ->assertOk()
             ->assertJsonPath('categories.0.Id_categories', $category->Id_categories);
+        $this->putJson('/api/categories/'.$category->Id_categories, [
+            'name' => $category->name,
+            'slug' => $category->slug,
+            'category_type' => 'product',
+        ])->assertConflict();
+        $this->deleteJson('/api/categories/'.$category->Id_categories)
+            ->assertConflict();
         $this->deleteJson('/api/stores/'.$store->Id_stores.'/categories/'.$category->Id_categories)
-            ->assertOk();
+            ->assertConflict();
+        $this->assertDatabaseHas('stores', [
+            'Id_stores' => $store->Id_stores,
+            'Id_categories' => $category->Id_categories,
+        ]);
 
         Sanctum::actingAs($this->createShopper('unrelated-store-shopper@example.test'));
         $this->getJson('/api/stores/'.$store->Id_stores.'/owners')->assertForbidden();
+        $this->getJson('/api/stores/'.$store->Id_stores.'/categories')->assertForbidden();
+
+        Sanctum::actingAs($legacyCoOwner);
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')->assertForbidden();
     }
 
@@ -564,18 +588,30 @@ class BackendQaTest extends TestCase
             'password' => 'password123',
         ]);
         $seller = Seller::create(['user_id' => $sellerUser->id]);
+        $category = Category::create([
+            'name' => 'Store category',
+            'slug' => 'store-category',
+            'category_type' => 'both',
+        ]);
         Sanctum::actingAs($sellerUser);
 
         $storeResponse = $this->postJson('/api/stores', [
             'name' => 'Owned Store',
             'slug' => 'owned-store',
             'city' => 'Casablanca',
+            'category_id' => $category->Id_categories,
         ]);
         $storeResponse->assertCreated();
         $storeId = $storeResponse->json('store.Id_stores');
 
+        $productCategory = Category::create([
+            'name' => 'Product category',
+            'slug' => 'product-category',
+            'category_type' => 'product',
+        ]);
         $productResponse = $this->postJson('/api/stores/'.$storeId.'/products', [
             'name' => 'Owned Product',
+            'category' => $productCategory->name,
             'price' => 250,
             'stock' => 8,
             'colors' => ['Red', 'Blue'],
@@ -588,6 +624,12 @@ class BackendQaTest extends TestCase
             'name' => 'Owned Product',
         ]);
         $this->assertSame(2, $productResponse->json('product.variants') ? count($productResponse->json('product.variants')) : 0);
+        $this->postJson('/api/stores', [
+            'name' => 'Another Store',
+            'slug' => 'another-owned-store',
+            'city' => 'Rabat',
+            'category_id' => $category->Id_categories,
+        ])->assertConflict();
         $variantId = $productResponse->json('product.variants.0.id');
         $this->putJson('/api/product-variants/'.$variantId.'/stock', [
             'stock' => 12,
@@ -692,12 +734,18 @@ class BackendQaTest extends TestCase
     public function test_default_address_cannot_be_disabled_and_store_seller_is_not_reassigned(): void
     {
         $sellerUser = $this->createSellerUser('store-security@example.test');
+        $category = Category::create([
+            'name' => 'Security category',
+            'slug' => 'security-category',
+            'category_type' => 'both',
+        ]);
         Sanctum::actingAs($sellerUser);
 
         $storeResponse = $this->postJson('/api/stores', [
             'name' => 'Security Store',
             'slug' => 'security-store',
             'city' => 'Casablanca',
+            'category_id' => $category->Id_categories,
             'seller_id' => 999,
         ]);
         $storeResponse->assertCreated();

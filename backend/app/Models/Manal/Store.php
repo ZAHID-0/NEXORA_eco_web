@@ -18,6 +18,7 @@ class Store extends Model
 
     protected $fillable = [
         'seller_id',
+        'Id_categories',
         'name',
         'slug',
         'city',
@@ -46,21 +47,19 @@ class Store extends Model
         return $this->belongsTo(Seller::class, 'seller_id');
     }
 
+    public function isOwnedBy(int $userId): bool
+    {
+        return (int) $this->seller?->user_id === $userId;
+    }
+
     public function products()
     {
         return $this->hasMany(Product::class, 'Id_stores', 'Id_stores');
     }
 
-    public function categories()
+    public function category()
     {
-        return $this->belongsToMany(
-            Category::class,
-            'store_categories',
-            'Id_stores',
-            'Id_categories',
-            'Id_stores',
-            'Id_categories'
-        );
+        return $this->belongsTo(Category::class, 'Id_categories', 'Id_categories');
     }
 
     public function shoppersWhoFollow()

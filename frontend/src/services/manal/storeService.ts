@@ -8,7 +8,8 @@ export function mapBackendStoreToStore(raw: BackendStore): Store {
   return {
     id: String(raw.Id_stores),
     name: raw.name,
-    category: 'Independent store',
+    category: raw.category?.name ?? '',
+    categoryId: raw.Id_categories == null ? '' : String(raw.Id_categories),
     city: raw.city,
     description: raw.description ?? '',
     logo: raw.logo_url || storeLogoPlaceholder,

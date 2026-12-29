@@ -256,6 +256,9 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
   const { updateStore } = useSeller();
 
   const [name, setName] = useState<string>(store.name);
+  const [categoryId, setCategoryId] = useState<string>(store.categoryId ?? '');
+  const [categories, setCategories] = useState<{ Id_categories: number; name: string; category_type: string }[]>([]);
+  const [categoriesError, setCategoriesError] = useState('');
   const [city, setCity] = useState<string>(store.city);
   const [description, setDescription] = useState<string>(store.description);
   const [color, setColor] = useState<string>(store.color || '#2563EB');
@@ -270,6 +273,23 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
   const [phone, setPhone] = useState<string>(store.phone ?? '');
   const [error, setError] = useState<string>('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchBackendCategories()
+      .then((rows) => {
+        if (active) {
+          setCategories(rows.filter((item) => item.category_type === 'store' || item.category_type === 'both'));
+          setCategoriesError('');
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setCategoriesError(loadError instanceof Error ? loadError.message : 'Store categories could not be loaded.');
+        }
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleImageUpload = (
     e: ChangeEvent<HTMLInputElement>,
@@ -300,12 +320,17 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
       setError('Please enter the store city.');
       return;
     }
+    if (!categoryId) {
+      setError('Please select a store category.');
+      return;
+    }
 
     setError('');
     setSaving(true);
     try {
       await updateStore({
       name: name.trim(),
+      categoryId,
       city,
       description: description.trim(),
       color,
@@ -375,6 +400,29 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                   onChange={(e) => setCity(e.target.value)}
                   className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-primary"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Store Category *
+                </label>
+                <select
+                  required
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-primary"
+                >
+                  <option value="">Select a category</option>
+                  {categories.map((category) => (
+                    <option key={category.Id_categories} value={category.Id_categories}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+                {categoriesError && <p role="alert" className="mt-1 text-[11px] text-rose-600">{categoriesError}</p>}
+                {!categoriesError && categories.length === 0 && (
+                  <p className="mt-1 text-[11px] text-amber-700">No store categories are available.</p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
