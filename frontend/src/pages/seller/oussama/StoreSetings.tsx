@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Eye, ImagePlus, Mail, MapPin, Phone, Truck } from 'lucide-react';
 import storeBannerDefault from '../../../assets/backgrounds/store-banner-default.webp';
@@ -6,6 +6,16 @@ import storeLogoPlaceholder from '../../../assets/placeholders/store-logo.svg';
 import SellerLayout from '../../../components/oussama/SellerLayout';
 import { SellerProvider } from '../../../contexts/oussama/SellerContext';
 import { useSeller } from '../../../contexts/oussama/sellerStore';
+import { fetchBackendCategories } from '../../../services/manal/categoryService';
+import { fetchBackendSellers } from '../../../services/manal/sellerService';
+import {
+  addStoreCategory,
+  addStoreOwner,
+  fetchStoreCategories,
+  fetchStoreOwners,
+  removeStoreCategory,
+  removeStoreOwner,
+} from '../../../services/manal/storeManagementService';
 import type { StoreSettingsFormProps } from '../../../types/oussama';
 
 const BRAND_COLORS = [
@@ -17,6 +27,230 @@ const BRAND_COLORS = [
   '#0369A1',
   '#475569',
 ];
+
+function StoreManagementPanel({ storeId }: { storeId: string }) {
+  const [categories, setCategories] = useState<{ Id_categories: number; name: string }[]>([]);
+  const [assignedCategories, setAssignedCategories] = useState<{ Id_categories: number; name: string }[]>([]);
+  const [sellers, setSellers] = useState<{ userId: number; name: string }[]>([]);
+  const [owners, setOwners] = useState<{ user_id: number; name: string }[]>([]);
+  const [principalOwnerId, setPrincipalOwnerId] = useState<number | null>(null);
+  const [categoryId, setCategoryId] = useState('');
+  const [ownerId, setOwnerId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    if (!storeId) return undefined;
+    let active = true;
+    Promise.all([
+      fetchBackendCategories(),
+      fetchBackendSellers(),
+      fetchStoreCategories(storeId),
+      fetchStoreOwners(storeId),
+    ])
+      .then(([allCategories, allSellers, assigned, ownerData]) => {
+        if (!active) return;
+        setCategories(allCategories.map(({ Id_categories, name }) => ({ Id_categories, name })));
+        setSellers(allSellers.flatMap((seller) => seller.user
+          ? [{ userId: seller.user_id, name: seller.user.name }]
+          : []));
+        setAssignedCategories(assigned.categories);
+        setOwners(ownerData.owners);
+        setPrincipalOwnerId(ownerData.principal_owner_user_id);
+        setError('');
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Store management details could not be loaded.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [storeId, reload]);
+
+  function reloadManagementData() {
+    setLoading(true);
+    setReload((current) => current + 1);
+  }
+
+  async function assignCategory() {
+    if (!categoryId) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await addStoreCategory(storeId, Number(categoryId));
+      setNotice('Category assigned to this store.');
+      reloadManagementData();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not assign category.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeCategory(id: number) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await removeStoreCategory(storeId, id);
+      setNotice('Category removed from this store.');
+      reloadManagementData();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not remove category.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addOwner() {
+    if (!ownerId) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await addStoreOwner(storeId, Number(ownerId));
+      setNotice('Seller added as a store owner.');
+      reloadManagementData();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not add store owner.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeOwner(id: number) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await removeStoreOwner(storeId, id);
+      setNotice('Store owner removed.');
+      reloadManagementData();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not remove store owner.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!storeId) {
+    return (
+      <div className="seller-card p-5 text-sm text-gray-600">
+        Create your store to assign categories and manage additional owners.
+      </div>
+    );
+  }
+
+  const availableCategories = categories.filter((category) =>
+    !assignedCategories.some((assigned) => assigned.Id_categories === category.Id_categories),
+  );
+  const availableSellers = sellers.filter((seller) =>
+    !owners.some((owner) => owner.user_id === seller.userId),
+  );
+
+  return (
+    <section className="seller-card p-5 space-y-5">
+      <div>
+        <h2 className="text-sm font-bold text-gray-900">Store access and categories</h2>
+        <p className="mt-1 text-xs text-gray-500">Manage this store's category assignments and seller co-owners.</p>
+      </div>
+      {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{notice}</p>}
+      {loading ? (
+        <p role="status" className="text-xs text-gray-500">Loading store access and categories...</p>
+      ) : (
+        <>
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold text-gray-800">Assigned categories</h3>
+            <div className="flex flex-wrap gap-2">
+              {assignedCategories.length ? assignedCategories.map((category) => (
+                <span key={category.Id_categories} className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-800">
+                  {category.name}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void removeCategory(category.Id_categories)}
+                    aria-label={`Remove ${category.name} category`}
+                    className="font-bold disabled:opacity-50"
+                  >
+                    ×
+                  </button>
+                </span>
+              )) : <p className="text-xs text-gray-500">No categories assigned.</p>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="Category to assign"
+                value={categoryId}
+                onChange={(event) => setCategoryId(event.target.value)}
+                className="min-w-48 rounded-lg border border-gray-200 px-3 py-2 text-xs"
+              >
+                <option value="">Select a category</option>
+                {availableCategories.map((category) => (
+                  <option key={category.Id_categories} value={category.Id_categories}>{category.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={saving || !categoryId}
+                onClick={() => void assignCategory()}
+                className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Assign category
+              </button>
+            </div>
+          </div>
+          <div className="space-y-3 border-t border-gray-100 pt-4">
+            <h3 className="text-xs font-bold text-gray-800">Store owners</h3>
+            <ul className="space-y-2">
+              {owners.map((owner) => (
+                <li key={owner.user_id} className="flex items-center justify-between gap-3 text-xs">
+                  <span>{owner.name}{owner.user_id === principalOwnerId ? ' · Principal owner' : ''}</span>
+                  {owner.user_id !== principalOwnerId && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void removeOwner(owner.user_id)}
+                      className="font-semibold text-rose-600 underline disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="Seller to add as store owner"
+                value={ownerId}
+                onChange={(event) => setOwnerId(event.target.value)}
+                className="min-w-48 rounded-lg border border-gray-200 px-3 py-2 text-xs"
+              >
+                <option value="">Select a seller</option>
+                {availableSellers.map((seller) => (
+                  <option key={seller.userId} value={seller.userId}>{seller.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={saving || !ownerId}
+                onClick={() => void addOwner()}
+                className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Add co-owner
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
 
 function StoreSettingsForm({ store }: StoreSettingsFormProps) {
   const { updateStore } = useSeller();
@@ -238,6 +472,7 @@ function StoreSettingsForm({ store }: StoreSettingsFormProps) {
                 </div>
               </div>
             </div>
+            <StoreManagementPanel storeId={store.id} />
           </div>
 
           <div className="seller-card p-6 space-y-4">

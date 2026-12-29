@@ -9,6 +9,20 @@ use Illuminate\Support\Facades\DB;
 
 class StoreController extends Controller
 {
+    public function owned(Request $request)
+    {
+        $storeIds = DB::table('store_owners')
+            ->where('user_id', $request->user()->id)
+            ->pluck('Id_stores');
+
+        return response()->json([
+            'listOfStores' => Store::whereIn('Id_stores', $storeIds)
+                ->with(['seller.user:id,name,avatar_url'])
+                ->orderBy('Id_stores')
+                ->get(),
+        ]);
+    }
+
     public function index()
     {
         return response()->json([

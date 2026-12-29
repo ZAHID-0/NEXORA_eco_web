@@ -130,7 +130,7 @@ function CheckoutModal({
             <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
             <h4 className="mt-3 text-lg font-bold text-gray-900">Order placed successfully</h4>
             <p className="mt-1 text-xs text-gray-500">
-              Your order was saved. Payment has not been collected.
+              Your order and pay-on-delivery request were saved. Payment is still pending.
             </p>
             <button
               type="button"
@@ -266,7 +266,7 @@ function CheckoutModal({
             </div>
 
             <div className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-              This submits a pending order only. Payment collection and delivery charges are not configured by the service.
+              Payment method: pay on delivery (recorded as pending; collection is not processed here). Delivery charges are not calculated by the service.
             </div>
 
             {submitError && (

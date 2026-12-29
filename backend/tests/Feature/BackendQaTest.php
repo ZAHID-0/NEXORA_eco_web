@@ -458,6 +458,75 @@ class BackendQaTest extends TestCase
         $this->getJson('/api/orders/'.$order->id.'/payments')->assertForbidden();
     }
 
+    public function test_followed_store_ids_can_be_loaded_and_updated(): void
+    {
+        $user = $this->createShopper('follow-store@example.test');
+        $store = $this->createStoreAndOwner();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/follows')
+            ->assertOk()
+            ->assertJsonPath('followedStoreIds', []);
+
+        $this->postJson('/api/stores/'.$store->Id_stores.'/follow')
+            ->assertCreated()
+            ->assertJsonPath('following', true);
+
+        $this->getJson('/api/follows')
+            ->assertOk()
+            ->assertJsonPath('followedStoreIds.0', (string) $store->Id_stores);
+
+        $this->deleteJson('/api/stores/'.$store->Id_stores.'/follow')
+            ->assertOk()
+            ->assertJsonPath('following', false);
+
+        $this->getJson('/api/follows')
+            ->assertOk()
+            ->assertJsonPath('followedStoreIds', []);
+    }
+
+    public function test_store_owners_and_categories_can_be_managed_by_existing_owners(): void
+    {
+        $store = $this->createStoreAndOwner('principal-store-owner@example.test');
+        $principal = User::where('email', 'principal-store-owner@example.test')->firstOrFail();
+        $coOwner = $this->createSellerUser('co-owner@example.test');
+        $category = Category::create([
+            'name' => 'QA Category',
+            'slug' => 'qa-category-'.uniqid(),
+            'category_type' => 'product',
+        ]);
+        Sanctum::actingAs($principal);
+
+        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')
+            ->assertOk()
+            ->assertJsonPath('principal_owner_user_id', $principal->id)
+            ->assertJsonCount(1, 'owners');
+        $this->postJson('/api/stores/'.$store->Id_stores.'/owners/'.$coOwner->id)
+            ->assertCreated();
+        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')
+            ->assertOk()
+            ->assertJsonCount(2, 'owners');
+        $this->deleteJson('/api/stores/'.$store->Id_stores.'/owners/'.$principal->id)
+            ->assertUnprocessable();
+        $this->deleteJson('/api/stores/'.$store->Id_stores.'/owners/'.$coOwner->id)
+            ->assertOk();
+
+        $this->getJson('/api/stores/'.$store->Id_stores.'/categories')
+            ->assertOk()
+            ->assertJsonCount(0, 'categories');
+        $this->postJson('/api/stores/'.$store->Id_stores.'/categories/'.$category->Id_categories)
+            ->assertCreated();
+        $this->getJson('/api/stores/'.$store->Id_stores.'/categories')
+            ->assertOk()
+            ->assertJsonPath('categories.0.Id_categories', $category->Id_categories);
+        $this->deleteJson('/api/stores/'.$store->Id_stores.'/categories/'.$category->Id_categories)
+            ->assertOk();
+
+        Sanctum::actingAs($this->createShopper('unrelated-store-shopper@example.test'));
+        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')->assertForbidden();
+        $this->getJson('/api/stores/'.$store->Id_stores.'/categories')->assertForbidden();
+    }
+
     public function test_conversation_and_messages_are_scoped_to_user(): void
     {
         $user = $this->createShopper('chat@example.test');

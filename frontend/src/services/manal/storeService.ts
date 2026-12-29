@@ -40,7 +40,7 @@ export async function createBackendStore(payload: CreateStorePayload): Promise<S
 export async function fetchRawBackendStores(): Promise<(BackendStore & { seller?: { id: number; user_id: number } | null })[]> {
   const data = await apiRequest<{
     listOfStores?: (BackendStore & { seller?: { id: number; user_id: number } | null })[];
-  }>('/api/stores');
+  }>('/api/my/stores');
   return data.listOfStores ?? [];
 }
 

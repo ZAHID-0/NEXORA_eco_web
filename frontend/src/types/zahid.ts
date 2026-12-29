@@ -101,6 +101,16 @@ export interface CartLine {
   variant?: string;
   variantName?: string;
   variantId?: string;
+  variantStock?: number;
+  productSnapshot?: {
+    name: string;
+    price: number;
+    oldPrice: number | null;
+    image: string | null;
+    status: string;
+    storeId: string;
+    storeName: string;
+  };
 }
 
 export interface MarketplaceContextValue {
@@ -220,6 +230,16 @@ export interface BackendOrder {
   status: string;
   tracking_number?: string | null;
   created_at?: string;
+  payments?: Array<{
+    id: number;
+    order_id: number;
+    provider: 'card' | 'cod';
+    provider_reference: string | null;
+    amount: number | string;
+    currency: string;
+    status: string;
+    paid_at: string | null;
+  }>;
   store_id?: number;
   store?: {
     Id_stores: number;

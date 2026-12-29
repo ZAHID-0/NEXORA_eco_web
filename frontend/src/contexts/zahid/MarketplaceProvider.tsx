@@ -15,7 +15,7 @@ import {
   fetchBackendLikedProductIds,
   setBackendProductLike,
 } from '../../services/oussama/likeService';
-import { followStore, unfollowStore } from '../../services/oussama/followService';
+import { fetchFollowedStoreIds, followStore, unfollowStore } from '../../services/oussama/followService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
 import { notifyRequestError, notifyUser } from '../../services/zahid/notifications';
 import { ApiError } from '../../services/zahid/api';
@@ -61,6 +61,16 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
           variant,
           variantName: item.option_name,
           variantId,
+          variantStock: item.variant_stock,
+          productSnapshot: {
+            name: item.product.name,
+            price: item.product.price,
+            oldPrice: item.product.old_price,
+            image: item.product.image_url,
+            status: item.product.status,
+            storeId: String(item.product.store_id),
+            storeName: item.product.store_name,
+          },
         };
       });
       bagIdMapRef.current = map;
@@ -84,6 +94,23 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
         setBagError(error instanceof ApiError
           ? error.message
           : 'Your shopping bag could not be loaded.');
+      });
+
+    return () => { active = false; };
+  }, [isRealShopper, userId]);
+
+  useEffect(() => {
+    if (!isRealShopper || userId === undefined) return undefined;
+
+    let active = true;
+    fetchFollowedStoreIds()
+      .then(({ followedStoreIds: ids }) => {
+        if (!active) return;
+        setFollowedStoreIds(ids.map(String));
+        setFollowOwnerId(userId);
+      })
+      .catch((error: unknown) => {
+        if (active) notifyRequestError(error, 'Your followed stores could not be loaded.');
       });
 
     return () => { active = false; };
@@ -207,6 +234,16 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
         variant: saved.variant ?? variant,
         variantName: saved.option_name || variantName,
         variantId,
+        variantStock: saved.variant_stock,
+        productSnapshot: {
+          name: saved.product.name,
+          price: saved.product.price,
+          oldPrice: saved.product.old_price,
+          image: saved.product.image_url,
+          status: saved.product.status,
+          storeId: String(saved.product.store_id),
+          storeName: saved.product.store_name,
+        },
       }]);
       setBagError(null);
       return true;

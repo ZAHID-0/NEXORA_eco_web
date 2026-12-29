@@ -23,3 +23,19 @@ export function createBackendReview(
     body: JSON.stringify(payload),
   });
 }
+
+export function updateBackendReview(
+  reviewId: number,
+  payload: { rating: number; comment?: string },
+): Promise<{ review: BackendReview }> {
+  return apiRequest<{ review: BackendReview }>(`/api/reviews/${reviewId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteBackendReview(reviewId: number): Promise<void> {
+  return apiRequest<void>(`/api/reviews/${reviewId}`, {
+    method: 'DELETE',
+  });
+}

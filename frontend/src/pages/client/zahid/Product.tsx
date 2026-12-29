@@ -9,7 +9,13 @@ import { MarketplacePage, ProductGrid } from '../../../components/zahid/common/Z
 import RatingStars from '../../../components/zahid/common/RatingStars';
 import { fetchBackendProduct, fetchBackendStoreProducts } from '../../../services/oussama/productService';
 import { fetchBackendStore } from '../../../services/manal/storeService';
-import { createBackendReview, fetchBackendReviews } from '../../../services/manal/reviewService';
+import {
+  createBackendReview,
+  deleteBackendReview,
+  fetchBackendReviews,
+  updateBackendReview,
+} from '../../../services/manal/reviewService';
+import { fetchBackendOrders } from '../../../services/zahid/orderService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { Product as ProductType, Store } from '../../../types/zahid';
 import type { BackendReview } from '../../../services/manal/reviewService';
@@ -31,6 +37,16 @@ function ProductPage() {
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewSubmitError, setReviewSubmitError] = useState(false);
+  const [reviewEligibility, setReviewEligibility] = useState<{
+    userId: number;
+    productId: string;
+    eligible: boolean;
+  } | null>(null);
+  const [reviewEligibilityError, setReviewEligibilityError] = useState<{
+    userId: number;
+    productId: string;
+    message: string;
+  } | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -69,6 +85,7 @@ function ProductPage() {
       .then((reviews) => {
         if (!active) return;
         setBackendReviews(reviews);
+        setReviewComment(reviews.find((review) => review.Id_USER === authUser?.id)?.comment ?? '');
         setReviewsError('');
       })
       .catch((error: unknown) => {
@@ -78,7 +95,38 @@ function ProductPage() {
         }
       });
     return () => { active = false; };
-  }, [isDemo, productId, loadAttempt]);
+  }, [isDemo, productId, authUser?.id, loadAttempt]);
+
+  useEffect(() => {
+    const userId = authUser?.id;
+    if (isDemo || !productId || !userId || authUser.role === 'seller') return undefined;
+
+    let active = true;
+    fetchBackendOrders()
+      .then((orders) => {
+        if (!active) return;
+        const eligible = orders.some((order) => {
+          const items = order.order_items ?? order.orderItems ?? [];
+          return Number(order.user_id) === userId
+            && order.status === 'completed'
+            && order.payments?.some((payment) => payment.status === 'paid')
+            && items.some((item) => item.product_id === Number(productId));
+        });
+        setReviewEligibility({ userId, productId, eligible });
+        setReviewEligibilityError(null);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setReviewEligibilityError({
+            userId,
+            productId,
+            message: error instanceof Error ? error.message : 'Purchase eligibility could not be checked.',
+          });
+        }
+      });
+
+    return () => { active = false; };
+  }, [isDemo, productId, authUser?.id, authUser?.role, loadAttempt]);
 
   const loadingProduct = !isDemo && Boolean(productId) && backendState?.productId !== productId;
   const product = isDemo
@@ -105,13 +153,37 @@ function ProductPage() {
   const [added, setAdded] = useState(false);
   const [ratingMessage, setRatingMessage] = useState('');
   const isFavorite = product ? favoriteProductIds.includes(product.id) : false;
+  const userReview = backendReviews.find((review) => review.Id_USER === authUser?.id) ?? null;
+  const currentReviewEligibility = reviewEligibility && reviewEligibility.userId === authUser?.id
+    && reviewEligibility.productId === productId
+    ? reviewEligibility
+    : null;
+  const currentReviewEligibilityError = reviewEligibilityError
+    && reviewEligibilityError.userId === authUser?.id
+    && reviewEligibilityError.productId === productId
+    ? reviewEligibilityError.message
+    : '';
+  const reviewEligibilityLoading = Boolean(
+    !isDemo
+    && productId
+    && authUser
+    && authUser.role !== 'seller'
+    && !currentReviewEligibility
+    && !currentReviewEligibilityError,
+  );
+  const canWriteReview = Boolean(
+    authUser
+    && authUser.role !== 'seller'
+    && (userReview
+      || currentReviewEligibility?.eligible),
+  );
   const productRating = product
     ? {
       rating: backendReviews.length
         ? backendReviews.reduce((sum, review) => sum + Number(review.rating), 0) / backendReviews.length
         : (product.rating ?? 0),
       ratingCount: backendReviews.length || (product.ratingCount ?? 0),
-      userRating: null,
+      userRating: userReview ? Number(userReview.rating) : null,
     }
     : null;
   const discount = product?.oldPrice
@@ -164,16 +236,26 @@ function ProductPage() {
       setReviewSubmitError(true);
       return;
     }
+    if (!canWriteReview) {
+      setRatingMessage('A review requires a completed, paid order for this product.');
+      setReviewSubmitError(true);
+      return;
+    }
     setReviewSaving(true);
     setRatingMessage('');
     setReviewSubmitError(false);
     try {
-      await createBackendReview(product.id, {
+      const payload = {
         rating,
         comment: reviewComment.trim() || undefined,
-      });
-      setRatingMessage('Thanks! Your review was saved.');
-      setReviewComment('');
+      };
+      if (userReview) {
+        await updateBackendReview(userReview.Id_reviews, payload);
+        setRatingMessage('Your review was updated.');
+      } else {
+        await createBackendReview(product.id, payload);
+        setRatingMessage('Thanks! Your review was saved.');
+      }
       try {
         setBackendReviews(await fetchBackendReviews(product.id));
         setReviewsError('');
@@ -182,6 +264,24 @@ function ProductPage() {
       }
     } catch (error) {
       setRatingMessage(error instanceof Error ? error.message : 'Could not save your review.');
+      setReviewSubmitError(true);
+    } finally {
+      setReviewSaving(false);
+    }
+  }
+
+  async function handleDeleteReview() {
+    if (!userReview) return;
+    setReviewSaving(true);
+    setRatingMessage('');
+    setReviewSubmitError(false);
+    try {
+      await deleteBackendReview(userReview.Id_reviews);
+      setBackendReviews((current) => current.filter((review) => review.Id_reviews !== userReview.Id_reviews));
+      setReviewComment('');
+      setRatingMessage('Your review was deleted.');
+    } catch (error) {
+      setRatingMessage(error instanceof Error ? error.message : 'Could not delete your review.');
       setReviewSubmitError(true);
     } finally {
       setReviewSaving(false);
@@ -229,7 +329,7 @@ function ProductPage() {
             <div className="rounded-xl border border-gray-200 bg-white p-4">
               {reviewsError && <p role="alert" className="mb-2 text-xs text-rose-600">{reviewsError}</p>}
               <p className="text-sm font-bold text-gray-900">
-                {productRating.userRating === null ? 'Rate this product' : 'Your rating'}
+                {userReview ? 'Your review' : 'Rate this product'}
               </p>
               <label className="mt-2 block text-xs font-medium text-gray-700">
                 Review (optional)
@@ -238,7 +338,7 @@ function ProductPage() {
                   onChange={(event) => setReviewComment(event.target.value)}
                   maxLength={2000}
                   rows={3}
-                  disabled={reviewSaving}
+                  disabled={reviewSaving || (!canWriteReview && Boolean(authUser))}
                   className="mt-1 w-full resize-y rounded-lg border border-gray-200 p-2 text-sm outline-none focus:border-primary disabled:bg-gray-50"
                   placeholder="Share your experience"
                 />
@@ -248,14 +348,30 @@ function ProductPage() {
                   value={productRating.userRating ?? 0}
                   onChange={handleRateProduct}
                   size={22}
-                  disabled={reviewSaving}
+                  disabled={reviewSaving || !canWriteReview}
                 />
               </div>
               <p aria-live="polite" className={`mt-2 text-xs ${reviewSubmitError ? 'text-rose-600' : 'text-gray-500'}`}>
-                {ratingMessage || 'Choose a rating to review this product.'}
+                {ratingMessage || (!authUser
+                  ? 'Sign in to submit a review.'
+                  : reviewEligibilityLoading
+                    ? 'Checking purchase eligibility...'
+                    : currentReviewEligibilityError || (canWriteReview
+                      ? 'Choose a rating to review this product.'
+                      : 'A review is available after a completed, paid order.'))}
               </p>
               {reviewSaving && <p role="status" className="mt-1 text-xs text-gray-500">Saving review...</p>}
               {reviewsError && <p role="alert" className="mt-2 text-xs text-rose-600">{reviewsError}</p>}
+              {userReview && (
+                <button
+                  type="button"
+                  disabled={reviewSaving}
+                  onClick={() => void handleDeleteReview()}
+                  className="mt-2 text-xs font-semibold text-rose-600 underline disabled:opacity-50"
+                >
+                  Delete my review
+                </button>
+              )}
             </div>
           )}
 

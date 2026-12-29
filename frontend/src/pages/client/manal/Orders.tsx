@@ -5,7 +5,7 @@ import productPlaceholder from '../../../assets/placeholders/product.svg';
 import AccountSidebar from '../../../components/manal/common/AccountSidebar';
 import Header from '../../../components/manal/common/Header';
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
-import { fetchBackendOrders } from '../../../services/zahid/orderService';
+import { fetchBackendOrders, updateBackendOrderStatus } from '../../../services/zahid/orderService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { OrderFilterStatus } from '../../../types/manal';
 import type { OrderStatus, SellerOrder } from '../../../types/oussama';
@@ -52,6 +52,8 @@ function Orders() {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersAttempt, setOrdersAttempt] = useState(0);
   const [selectedBackendOrder, setSelectedBackendOrder] = useState<BackendOrder | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [cancelError, setCancelError] = useState('');
 
   useEffect(() => {
     if (!user || isDemo) return;
@@ -120,6 +122,21 @@ function Orders() {
       (order) => order.userId === demoUser?.id && (order.status === 'in_transit' || order.status === 'processing'),
     ).length
     : backendOrders.filter((order) => order.status === 'processing' || order.status === 'in_transit' || order.status === 'shipped').length;
+
+  async function handleCancelBackendOrder() {
+    if (!selectedBackendOrder) return;
+    setCancellingOrder(true);
+    setCancelError('');
+    try {
+      const updated = await updateBackendOrderStatus(selectedBackendOrder.id, 'cancelled');
+      setBackendOrders((current) => current.map((order) => order.id === updated.id ? updated : order));
+      setSelectedBackendOrder(updated);
+    } catch (error) {
+      setCancelError(error instanceof Error ? error.message : 'Could not cancel this order.');
+    } finally {
+      setCancellingOrder(false);
+    }
+  }
 
   function getStoreName(storeId: string) {
     return stores.find((s) => s.id === storeId)?.name ?? 'Independent store';
@@ -431,6 +448,31 @@ function Orders() {
               ))}
             </div>
             <p className="text-sm font-bold text-right">Total: {Number(selectedBackendOrder.total).toFixed(2)} MAD</p>
+            <p className="mt-2 text-right text-xs text-gray-600">
+              Payment: {selectedBackendOrder.payments?.[0]
+                ? `${selectedBackendOrder.payments[0].provider.toUpperCase()} · ${selectedBackendOrder.payments[0].status}`
+                : 'No payment record'}
+            </p>
+            {cancelError && <p role="alert" className="mt-3 text-right text-xs text-rose-600">{cancelError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              {selectedBackendOrder.status === 'processing' && (
+                <button
+                  type="button"
+                  disabled={cancellingOrder}
+                  onClick={() => void handleCancelBackendOrder()}
+                  className="rounded-xl border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50"
+                >
+                  {cancellingOrder ? 'Cancelling...' : 'Cancel order'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedBackendOrder(null)}
+                className="rounded-xl bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-200"
+              >
+                Close
+              </button>
+            </div>
           </section>
         </div>
       )}

@@ -41,6 +41,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
 
+    Route::get('/my/stores', [StoreController::class, 'owned']);
     Route::post('/stores', [StoreController::class, 'store'])->name('store.store');
     Route::put('/stores/{id}', [StoreController::class, 'update'])->name('store.update');
     Route::delete('/stores/{id}', [StoreController::class, 'destroy'])->name('store.destroy');
@@ -53,9 +54,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/sellers/{id}', [SellerController::class, 'update'])->name('seller.update');
     Route::delete('/sellers/{id}', [SellerController::class, 'destroy'])->name('seller.destroy');
 
+    Route::get('/stores/{store}/owners', [StoreOwnerController::class, 'index']);
     Route::post('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'store']);
     Route::delete('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'destroy']);
 
+    Route::get('/stores/{store}/categories', [StoreCategoryController::class, 'index']);
     Route::post('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'store']);
     Route::delete('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'destroy']);
 
@@ -66,6 +69,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/stores/{store}/follow', [StoreFollowController::class, 'store']);
     Route::delete('/stores/{store}/follow', [StoreFollowController::class, 'destroy']);
+    Route::get('/follows', [StoreFollowController::class, 'index']);
     Route::post('/products/{product}/like', [ProductLikeController::class, 'store']);
     Route::delete('/products/{product}/like', [ProductLikeController::class, 'destroy']);
 
