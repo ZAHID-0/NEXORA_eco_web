@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import emptyBag from '../../../assets/illustrations/empty-bag.svg';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
@@ -80,6 +80,7 @@ function Bag() {
     cartItems,
     toggleFavorite,
     removeFromCart,
+    updateCartQuantity,
     clearCart,
     bagLoading,
     bagError,
@@ -87,6 +88,20 @@ function Bag() {
   } = useMarketplace();
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [updatingBagItemIds, setUpdatingBagItemIds] = useState<string[]>([]);
+
+  async function changeQuantity(item: CartItem, delta: number) {
+    if (updatingBagItemIds.includes(item.id)) return;
+    const quantity = item.quantity + delta;
+    if (quantity < 1 || (delta > 0 && (item.status !== 'active' || quantity > (item.stock ?? 0)))) return;
+
+    setUpdatingBagItemIds((current) => [...current, item.id]);
+    try {
+      await updateCartQuantity(item.productId, quantity, item.variant, item.variantId);
+    } finally {
+      setUpdatingBagItemIds((current) => current.filter((id) => id !== item.id));
+    }
+  }
 
   const bagItems: CartItem[] = [];
   for (const line of cartItems) {
@@ -214,7 +229,27 @@ function Bag() {
                           <span className="text-xs font-bold text-gray-900">
                             {(item.price * item.quantity).toFixed(2)} Mad
                           </span>
-                          <span className="text-[11px] text-gray-500">One variant per bag item</span>
+                          <div className="flex items-center gap-2" aria-label={`Quantity for ${item.name}`}>
+                            <button
+                              type="button"
+                              aria-label={`Decrease ${item.name} quantity`}
+                              disabled={item.quantity <= 1 || updatingBagItemIds.includes(item.id)}
+                              onClick={() => void changeQuantity(item, -1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 text-gray-700 hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <span aria-live="polite" className="min-w-5 text-center text-xs font-semibold">{item.quantity}</span>
+                            <button
+                              type="button"
+                              aria-label={`Increase ${item.name} quantity`}
+                              disabled={item.status !== 'active' || item.quantity >= (item.stock ?? 0) || updatingBagItemIds.includes(item.id)}
+                              onClick={() => void changeQuantity(item, 1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 text-gray-700 hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -379,7 +414,7 @@ function Bag() {
                   if (!Number.isInteger(variantId) || variantId <= 0) {
                     throw new Error(`The selected option for ${item.name} is no longer available. Refresh your bag and try again.`);
                   }
-                  return { product_variant_id: variantId, quantity: 1 };
+                  return { product_variant_id: variantId, quantity: item.quantity };
                 });
 
                 const storeShipping = remainingShipping;

@@ -10,6 +10,7 @@ import {
   clearBackendBag,
   fetchBagItems,
   removeBagItem,
+  updateBagItemQuantity,
 } from '../../services/zahid/bagService';
 import {
   fetchBackendLikedProductIds,
@@ -38,6 +39,7 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
   const [favoriteProductIds, setFavoriteProductIds] = useState<string[]>([]);
   const [favoriteOwnerId, setFavoriteOwnerId] = useState<number | null>(null);
   const [followedStoreIds, setFollowedStoreIds] = useState<string[]>([]);
+  const [followerCountsByStoreId, setFollowerCountsByStoreId] = useState<Record<string, number>>({});
   const [followOwnerId, setFollowOwnerId] = useState<number | null>(null);
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
   const [bagOwnerId, setBagOwnerId] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
         map.set(lineKey(String(item.product_id), variant, variantId), item.id);
         return {
           productId: String(item.product_id),
-          quantity: 1,
+          quantity: item.quantity,
           variant,
           variantName: item.option_name,
           variantId,
@@ -192,7 +194,11 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
       return false;
     }
     try {
-      await (isFollowing ? unfollowStore(storeId) : followStore(storeId));
+      const result = await (isFollowing ? unfollowStore(storeId) : followStore(storeId));
+      setFollowerCountsByStoreId((current) => ({
+        ...current,
+        [storeId]: result.followers_count,
+      }));
     } catch (error) {
       notifyRequestError(error, 'The store follow could not be updated.');
       return false;
@@ -214,9 +220,12 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
     selectedVariantId?: string,
     variantName?: string,
   ) {
-    void quantity;
     if (!isRealShopper) {
       notifyUser('Please sign in as a shopper to add products to your bag.');
+      return false;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      notifyUser('Choose a quantity of at least one.');
       return false;
     }
     if (Number.isNaN(Number(productId)) || !selectedVariantId) {
@@ -225,32 +234,67 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
     }
 
     try {
-      const saved = await addBagItem(selectedVariantId);
+      const saved = await addBagItem(selectedVariantId, quantity);
       const variantId = String(saved.product_variant_id);
       bagIdMapRef.current.set(lineKey(productId, saved.variant ?? variant, variantId), saved.id);
-      setCartItems((current) => current.some((item) =>
-        item.productId === productId && item.variantId === variantId,
-      ) ? current : [...current, {
-        productId,
-        quantity: 1,
-        variant: saved.variant ?? variant,
-        variantName: saved.option_name || variantName,
-        variantId,
-        variantStock: saved.variant_stock,
-        productSnapshot: {
-          name: saved.product.name,
-          price: saved.product.price,
-          oldPrice: saved.product.old_price,
-          image: saved.product.image_url,
-          status: saved.product.status,
-          storeId: String(saved.product.store_id),
-          storeName: saved.product.store_name,
-        },
-      }]);
+      setCartItems((current) => {
+        const existing = current.find((item) =>
+          item.productId === productId && item.variantId === variantId,
+        );
+        const newLine: CartLine = {
+          productId,
+          quantity: saved.quantity,
+          variant: saved.variant ?? variant,
+          variantName: saved.option_name || variantName,
+          variantId,
+          variantStock: saved.variant_stock,
+          productSnapshot: {
+            name: saved.product.name,
+            price: saved.product.price,
+            oldPrice: saved.product.old_price,
+            image: saved.product.image_url,
+            status: saved.product.status,
+            storeId: String(saved.product.store_id),
+            storeName: saved.product.store_name,
+          },
+        };
+        return existing
+          ? current.map((item) => item === existing ? newLine : item)
+          : [...current, newLine];
+      });
       setBagError(null);
       return true;
     } catch (error) {
       notifyRequestError(error, 'The product could not be added to your bag.');
+      return false;
+    }
+  }
+
+  async function updateCartQuantity(
+    productId: string,
+    quantity: number,
+    variant?: string,
+    variantId?: string,
+  ) {
+    const item = cartItems.find((line) => sameCartLine(line, productId, variant, variantId));
+    if (!item || !Number.isInteger(quantity) || quantity < 1) return false;
+    const bagId = bagIdMapRef.current.get(lineKey(productId, variant, item.variantId));
+    if (!isRealShopper || !bagId) {
+      notifyUser('This bag item is not available on the server. Refresh your bag and try again.');
+      return false;
+    }
+
+    try {
+      const saved = await updateBagItemQuantity(bagId, quantity);
+      setCartItems((current) => current.map((line) => sameCartLine(
+        line,
+        productId,
+        variant,
+        item.variantId,
+      ) ? { ...line, quantity: saved.quantity, variantStock: saved.variant_stock } : line));
+      return true;
+    } catch (error) {
+      notifyRequestError(error, 'The bag quantity could not be updated.');
       return false;
     }
   }
@@ -294,6 +338,7 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
   const value: MarketplaceContextValue = {
     favoriteProductIds: currentFavoriteIds,
     followedStoreIds: currentFollowedStoreIds,
+    followerCountsByStoreId,
     cartItems: isRealShopper && bagOwnerId === user?.id ? cartItems : [],
     bagLoading: isRealShopper && bagOwnerId !== user?.id || bagReloading,
     bagError: isRealShopper && bagOwnerId === user?.id ? bagError : null,
@@ -303,6 +348,7 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
     toggleFavorite,
     toggleFollow,
     addToCart,
+    updateCartQuantity,
     removeFromCart,
     clearCart,
     getProductRating,

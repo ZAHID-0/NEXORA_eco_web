@@ -4,7 +4,7 @@ namespace App\Services\Zahid;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Symfony\Component\Process\Process;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class AssistantService
@@ -12,11 +12,22 @@ class AssistantService
     public function reply(string $message, array $history = []): array
     {
         $stores = DB::table('stores')
-            ->get(['Id_stores', 'name', 'city', 'description', 'logo_url', 'shipping_policy', 'visit_count'])
+            ->leftJoin('categories as store_categories', 'stores.Id_categories', '=', 'store_categories.Id_categories')
+            ->get([
+                'stores.Id_stores',
+                'stores.name',
+                'stores.city',
+                'stores.description',
+                'stores.logo_url',
+                'stores.shipping_policy',
+                'stores.visit_count',
+                'store_categories.name as category',
+            ])
             ->map(static fn ($row) => [
                 'id' => (string) $row->Id_stores,
                 'name' => $row->name,
                 'city' => $row->city,
+                'category' => $row->category ?? '',
                 'description' => $row->description ?? '',
                 'logo' => $row->logo_url ?? '',
                 'shipping' => $row->shipping_policy ?? '',
@@ -25,12 +36,25 @@ class AssistantService
             ->all();
 
         $products = DB::table('products')
-            ->where('status', 'active')
-            ->get(['id', 'Id_stores', 'name', 'price', 'old_price', 'stock', 'image_url', 'label', 'description'])
+            ->leftJoin('categories as product_categories', 'products.Id_categories', '=', 'product_categories.Id_categories')
+            ->where('products.status', 'active')
+            ->get([
+                'products.id',
+                'products.Id_stores',
+                'products.name',
+                'products.price',
+                'products.old_price',
+                'products.stock',
+                'products.image_url',
+                'products.label',
+                'products.description',
+                'product_categories.name as category',
+            ])
             ->map(static fn ($row) => [
                 'id' => (string) $row->id,
                 'storeId' => (string) $row->Id_stores,
                 'name' => $row->name,
+                'category' => $row->category ?? '',
                 'price' => (float) $row->price,
                 'oldPrice' => $row->old_price !== null ? (float) $row->old_price : null,
                 'stock' => (int) $row->stock,
@@ -45,6 +69,7 @@ class AssistantService
             'id' => $s['id'],
             'name' => $s['name'],
             'city' => $s['city'],
+            'category' => $s['category'],
             'description' => $s['description'],
         ], $stores);
 
@@ -52,42 +77,12 @@ class AssistantService
             'id' => $p['id'],
             'storeId' => $p['storeId'],
             'name' => $p['name'],
+            'category' => $p['category'],
             'price' => $p['price'],
             'stock' => $p['stock'],
             'label' => $p['label'],
             'description' => $p['description'],
         ], $products);
-
-        $payload = json_encode([
-            'message' => $message,
-            'history' => $history,
-            'stores' => $aiStores,
-            'products' => $aiProducts,
-        ]);
-
-        $script = app_path('Services/Zahid/ai_assistant.py');
-        $binaries = PHP_OS_FAMILY === 'Windows' ? ['python', 'py', 'python3'] : ['python3', 'python'];
-        $env = array_filter([
-            'OPENROUTER_API_KEY' => env('OPENROUTER_API_KEY'),
-            'OPENROUTER_MODEL' => env('OPENROUTER_MODEL'),
-            'APP_URL' => env('APP_URL'),
-        ]);
-
-        foreach ($binaries as $binary) {
-            try {
-                $process = new Process([$binary, $script], null, $env ?: null, $payload, 25);
-                $process->run();
-
-                if ($process->isSuccessful()) {
-                    $result = json_decode($process->getOutput(), true);
-                    if (is_array($result) && isset($result['reply'])) {
-                        return $this->attachDetails($result, $stores, $products);
-                    }
-                }
-            } catch (Throwable) {
-                continue;
-            }
-        }
 
         $phpResult = $this->replyWithPhp($message, $history, $aiStores, $aiProducts);
 
@@ -117,11 +112,11 @@ class AssistantService
             ];
         }
 
-        $apiKey = trim((string) env('OPENROUTER_API_KEY', ''));
+        $apiKey = trim((string) config('services.openrouter.api_key', ''));
         if ($apiKey !== '') {
             try {
-                $model = (string) env('OPENROUTER_MODEL', 'openrouter/free');
-                $referer = (string) env('APP_URL', 'http://localhost:8000');
+                $model = trim((string) config('services.openrouter.model', '')) ?: 'openrouter/free';
+                $referer = (string) config('app.url', 'http://localhost:8000');
                 $systemPrompt = "You are Nexora's shopping assistant. Help the shopper find products, stores, or both "
                     ."using ONLY the catalog below. Prices are in Mad. Do not invent IDs.\n\n"
                     ."Reply with ONLY valid JSON:\n"
@@ -159,8 +154,13 @@ class AssistantService
                         return $this->cleanResult($parsed, $stores, $products, 'openrouter');
                     }
                 }
-            } catch (Throwable) {
-                // Fall back to local keyword matching.
+                Log::warning('OpenRouter did not return a usable assistant response.', [
+                    'status' => $response->status(),
+                ]);
+            } catch (Throwable $exception) {
+                Log::warning('OpenRouter assistant request failed; using local matching.', [
+                    'exception' => $exception::class,
+                ]);
             }
         }
 
@@ -240,7 +240,7 @@ class AssistantService
 
         $matchedStores = [];
         foreach ($stores as $store) {
-            $haystack = strtolower(($store['name'] ?? '').' '.($store['city'] ?? '').' '.($store['description'] ?? ''));
+            $haystack = strtolower(($store['name'] ?? '').' '.($store['city'] ?? '').' '.($store['category'] ?? '').' '.($store['description'] ?? ''));
             $hits = 0;
             foreach ($words as $w) {
                 if (str_contains($haystack, $w)) {
@@ -259,7 +259,7 @@ class AssistantService
             if ($maxPrice !== null && $price > $maxPrice) {
                 continue;
             }
-            $haystack = strtolower(($product['name'] ?? '').' '.($product['label'] ?? '').' '.($product['description'] ?? ''));
+            $haystack = strtolower(($product['name'] ?? '').' '.($product['category'] ?? '').' '.($product['label'] ?? '').' '.($product['description'] ?? ''));
             $hits = 0;
             foreach ($words as $w) {
                 if (str_contains($haystack, $w)) {
@@ -319,7 +319,7 @@ class AssistantService
                 return [
                     'id' => $id,
                     'name' => $store['name'],
-                    'category' => 'Independent store',
+                    'category' => $store['category'],
                     'city' => $store['city'],
                     'logo' => $store['logo'],
                     'reason' => $item['reason'] ?? '',

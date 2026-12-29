@@ -20,6 +20,7 @@ use Database\Seeders\CategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -230,14 +231,19 @@ class BackendQaTest extends TestCase
         $store = $this->createStoreAndOwner();
         Sanctum::actingAs($user);
 
-        $this->postJson('/api/stores/'.$store->Id_stores.'/follow')->assertCreated();
+        $this->postJson('/api/stores/'.$store->Id_stores.'/follow')
+            ->assertCreated()
+            ->assertJsonPath('followers_count', 1);
         $this->postJson('/api/stores/'.$store->Id_stores.'/follow')->assertOk();
         $this->assertDatabaseCount('store_follows', 1);
+        $this->getJson('/api/stores')
+            ->assertOk()
+            ->assertJsonPath('listOfStores.0.shoppers_who_follow_count', 1);
         $this->deleteJson('/api/stores/'.$store->Id_stores.'/follow')->assertOk();
         $this->assertDatabaseCount('store_follows', 0);
     }
 
-    public function test_bag_uses_variants_prevents_duplicates_and_rejects_quantity(): void
+    public function test_bag_saves_quantities_and_enforces_variant_stock(): void
     {
         $user = $this->createShopper('bag@example.test');
         $store = $this->createStoreAndOwner();
@@ -245,19 +251,26 @@ class BackendQaTest extends TestCase
         $variant = $product->variants()->firstOrFail();
         Sanctum::actingAs($user);
 
-        $this->postJson('/api/bag', ['product_variant_id' => $variant->id])
-            ->assertCreated();
-        $this->postJson('/api/bag', ['product_variant_id' => $variant->id])
-            ->assertOk();
+        $this->postJson('/api/bag', ['product_variant_id' => $variant->id, 'quantity' => 2])
+            ->assertCreated()
+            ->assertJsonPath('item.quantity', 2);
+        $this->postJson('/api/bag', ['product_variant_id' => $variant->id, 'quantity' => 3])
+            ->assertOk()
+            ->assertJsonPath('item.quantity', 5);
         $this->assertDatabaseCount('bag_items', 1);
         $this->assertDatabaseHas('bag_items', [
             'shopper_id' => $user->shopper->id,
             'product_variant_id' => $variant->id,
+            'quantity' => 5,
         ]);
         $this->assertDatabaseMissing('bag_items', ['product_id' => $product->id]);
 
         $item = BagItem::firstOrFail();
-        $this->putJson('/api/bag/'.$item->id, ['quantity' => 2])->assertUnprocessable();
+        $this->putJson('/api/bag/'.$item->id, ['quantity' => 8])
+            ->assertOk()
+            ->assertJsonPath('item.quantity', 8);
+        $this->putJson('/api/bag/'.$item->id, ['quantity' => 11])->assertUnprocessable();
+        $this->getJson('/api/bag')->assertJsonPath('items.0.quantity', 8);
         $this->deleteJson('/api/bag/'.$item->id)->assertOk();
         $this->deleteJson('/api/bag')->assertOk();
     }
@@ -592,6 +605,76 @@ class BackendQaTest extends TestCase
         $this->getJson('/api/conversation/messages')->assertOk();
 
         $this->assertSame(1, Conversation::where('user_id', $user->id)->count());
+    }
+
+    public function test_assistant_uses_configured_openrouter_and_returns_catalog_suggestions(): void
+    {
+        $user = $this->createShopper('assistant-ai@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        $category = Category::create([
+            'name' => 'Tech',
+            'slug' => 'assistant-tech',
+            'category_type' => 'product',
+        ]);
+        $product->Id_categories = $category->Id_categories;
+        $product->save();
+        config([
+            'services.openrouter.api_key' => 'test-key',
+            'services.openrouter.model' => 'test/model',
+            'app.url' => 'https://nexora.test',
+        ]);
+        Http::fake([
+            'https://openrouter.ai/api/v1/chat/completions' => Http::response([
+                'choices' => [[
+                    'message' => [
+                        'content' => json_encode([
+                            'reply' => 'This product may suit you.',
+                            'suggestionType' => 'product',
+                            'products' => [['id' => (string) $product->id, 'reason' => 'Matches your request']],
+                            'stores' => [],
+                        ]),
+                    ],
+                ]],
+            ]),
+        ]);
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/conversation/messages', [
+            'content' => 'Recommend a product',
+        ])->assertOk()
+            ->assertJsonPath('suggestions.engine', 'openrouter')
+            ->assertJsonPath('suggestions.products.0.id', (string) $product->id);
+
+        Http::assertSent(static function ($request) {
+            return $request->url() === 'https://openrouter.ai/api/v1/chat/completions'
+                && $request['model'] === 'test/model'
+                && $request->hasHeader('Authorization', 'Bearer test-key')
+                && str_contains($request['messages'][0]['content'], 'Tech');
+        });
+        $this->assertSame('This product may suit you.', $response->json('content'));
+    }
+
+    public function test_assistant_uses_local_catalog_matching_without_provider_credentials(): void
+    {
+        $user = $this->createShopper('assistant-local@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        $category = Category::create([
+            'name' => 'Tech',
+            'slug' => 'local-assistant-tech',
+            'category_type' => 'product',
+        ]);
+        $product->Id_categories = $category->Id_categories;
+        $product->save();
+        config(['services.openrouter.api_key' => '']);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/conversation/messages', [
+            'content' => 'Find technology in Tech',
+        ])->assertOk()
+            ->assertJsonPath('suggestions.engine', 'keyword')
+            ->assertJsonPath('suggestions.products.0.id', (string) $product->id);
     }
 
     public function test_store_and_product_mutations_require_ownership(): void
