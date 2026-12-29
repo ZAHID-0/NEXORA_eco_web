@@ -9,6 +9,21 @@ use Illuminate\Support\Facades\DB;
 
 class StoreFollowController extends Controller
 {
+    public function index(Request $request)
+    {
+        abort_unless($request->user()->shopper, 403, 'Only shoppers can view followed stores.');
+
+        $followedStoreIds = DB::table('store_follows')
+            ->where('user_id', $request->user()->id)
+            ->orderBy('Id_stores')
+            ->pluck('Id_stores')
+            ->map(static fn ($id) => (string) $id)
+            ->values()
+            ->all();
+
+        return response()->json(['followedStoreIds' => $followedStoreIds]);
+    }
+
     public function store(Request $request, $store)
     {
         abort_unless($request->user()->shopper, 403, 'Only shoppers can follow stores.');

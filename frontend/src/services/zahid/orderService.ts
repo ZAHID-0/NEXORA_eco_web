@@ -11,6 +11,10 @@ export function fetchBackendOrders(): Promise<BackendOrder[]> {
   return apiRequest<BackendOrder[]>('/api/orders');
 }
 
+export function fetchBackendOrder(orderId: number): Promise<BackendOrder> {
+  return apiRequest<BackendOrder>(`/api/orders/${orderId}`);
+}
+
 export function createBackendOrder(payload: {
   store_id: number;
   shipping_fee: number;

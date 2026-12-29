@@ -12,6 +12,7 @@ import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import Footer from '../../../layouts/Footer';
 import { fetchAddresses } from '../../../services/oussama/addressService';
 import { createBackendOrder } from '../../../services/zahid/orderService';
+import { createBackendPayment } from '../../../services/oussama/paymentService';
 import { fetchBackendProducts } from '../../../services/oussama/productService';
 import { fetchBackendStores } from '../../../services/manal/storeService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
@@ -90,21 +91,24 @@ function Bag() {
   const bagItems: CartItem[] = [];
   for (const line of cartItems) {
     const product = products.find((p) => p.id === line.productId);
-    if (!product) continue;
-    const store = stores.find((s) => s.id === product.storeId);
+    const snapshot = line.productSnapshot;
+    const productId = product?.id ?? line.productId;
+    const storeId = product?.storeId ?? snapshot?.storeId ?? '';
+    const store = stores.find((s) => s.id === storeId);
     bagItems.push({
-      id: `${product.id}-${line.variantId ?? line.variant ?? ''}`,
-      productId: product.id,
-      name: product.name,
-      storeId: store?.id ?? product.storeId,
-      storeName: store?.name ?? 'Independent store',
-      price: product.price,
-      oldPrice: product.oldPrice,
+      id: `${productId}-${line.variantId ?? line.variant ?? ''}`,
+      productId,
+      name: product?.name ?? snapshot?.name ?? `Product #${productId}`,
+      storeId: store?.id ?? storeId,
+      storeName: store?.name ?? snapshot?.storeName ?? 'Independent store',
+      price: product?.price ?? snapshot?.price ?? 0,
+      oldPrice: product?.oldPrice ?? snapshot?.oldPrice ?? null,
       quantity: line.quantity,
       variantName: line.variantName,
       variantId: line.variantId,
-      status: product.status,
-      image: product.image || productPlaceholder,
+      status: product?.status ?? snapshot?.status ?? 'unavailable',
+      stock: line.variantStock ?? 0,
+      image: product?.image || snapshot?.image || productPlaceholder,
       variant: line.variant,
     });
   }
@@ -121,7 +125,9 @@ function Bag() {
   const subtotal = bagItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shipping = 0;
   const total = subtotal + shipping;
-  const unavailableItems = bagItems.filter((item) => item.status !== 'active');
+  const unavailableItems = bagItems.filter(
+    (item) => item.status !== 'active' || (item.stock ?? 0) < item.quantity,
+  );
 
   const storeIds: string[] = [];
   for (const item of bagItems) {
@@ -187,8 +193,10 @@ function Bag() {
                               {item.name}
                             </Link>
                             {item.variant && <p className="mt-0.5 text-[10px] text-gray-500">{item.variantName ?? 'Option'}: {item.variant}</p>}
-                            {item.status !== 'active' && (
-                              <p className="mt-1 text-[10px] font-semibold text-rose-600">This product is not currently available for purchase.</p>
+                            {(item.status !== 'active' || (item.stock ?? 0) < item.quantity) && (
+                              <p className="mt-1 text-[10px] font-semibold text-rose-600">
+                                This product option is no longer available for purchase.
+                              </p>
                             )}
                             <div className="mt-1.5 flex gap-3">
                               <button
@@ -376,7 +384,7 @@ function Bag() {
 
                 const storeShipping = remainingShipping;
                 remainingShipping = 0;
-                await createBackendOrder({
+                const order = await createBackendOrder({
                   store_id: Number(storeId),
                   shipping_fee: storeShipping,
                   country: shippingDetails.country,
@@ -388,6 +396,11 @@ function Bag() {
                   clear_bag: false,
                 });
                 completedOrderCount += 1;
+                await createBackendPayment(order.id, {
+                  provider: 'cod',
+                  amount: Number(order.total),
+                  currency: 'MAD',
+                });
               }
             } catch (error) {
               if (completedOrderCount > 0) {

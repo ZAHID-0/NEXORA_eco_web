@@ -39,6 +39,7 @@ export interface CartItem {
   variantName?: string;
   variantId?: string;
   status?: string;
+  stock?: number;
 }
 
 // Allowed filter tabs on the My Orders page

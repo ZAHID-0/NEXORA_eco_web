@@ -10,12 +10,50 @@ use Illuminate\Support\Facades\DB;
 
 class StoreOwnerController extends Controller
 {
+    public function index(Request $request, $store)
+    {
+        $selectedStore = Store::with('seller')->find($store);
+
+        if (! $selectedStore) {
+            return response()->json(['errorMsg' => 'Store not found'], 404);
+        }
+
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $selectedStore->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+
+        if (! $isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $owners = DB::table('store_owners')
+            ->join('users', 'users.id', '=', 'store_owners.user_id')
+            ->where('store_owners.Id_stores', $selectedStore->Id_stores)
+            ->orderBy('users.name')
+            ->get(['users.id as user_id', 'users.name', 'users.avatar_url']);
+
+        return response()->json([
+            'owners' => $owners,
+            'principal_owner_user_id' => $selectedStore->seller?->user_id,
+        ]);
+    }
+
     public function store(Request $request, $store, $user)
     {
         $selectedStore = Store::find($store);
 
         if (!$selectedStore) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
+        }
+
+        $isOwner = DB::table('store_owners')
+            ->where('Id_stores', $selectedStore->Id_stores)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+
+        if (!$isOwner) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
         $targetUser = User::find($user);
@@ -28,15 +66,6 @@ class StoreOwnerController extends Controller
             return response()->json([
                 'errorMsg' => 'Only seller accounts can be added as store owners.',
             ], 422);
-        }
-
-        $isOwner = DB::table('store_owners')
-            ->where('Id_stores', $selectedStore->Id_stores)
-            ->where('user_id', $request->user()->id)
-            ->exists();
-
-        if (!$isOwner) {
-            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
         $exists = DB::table('store_owners')

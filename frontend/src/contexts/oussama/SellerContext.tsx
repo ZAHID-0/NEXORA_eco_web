@@ -111,7 +111,7 @@ function SellerProviderState({ children }: SellerProviderProps) {
     fetchRawBackendStores()
       .then(async (list) => {
         if (!active) return;
-        const mine = list.find((item) => item.seller?.user_id === user.id);
+        const mine = list.find((item) => item.seller?.user_id === user.id) ?? list[0];
         if (!mine) {
           setRealStore(EMPTY_REAL_STORE);
           setRealProducts([]);
