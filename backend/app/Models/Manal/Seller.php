@@ -25,9 +25,4 @@ class Seller extends Model
     {
         return $this->hasOne(Store::class, 'seller_id');
     }
-
-    public function stores()
-    {
-        return $this->hasOne(Store::class, 'seller_id');
-    }
 }

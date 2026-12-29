@@ -2,7 +2,7 @@ import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import productPlaceholder from '../../../assets/placeholders/product.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
-import RatingStars from '../common/RatingStars';
+import RatingStars from '../../manal/common/RatingStars';
 import type { ProductCardProps } from '../../../types/zahid';
 
 const badgeColors: Record<string, string> = {

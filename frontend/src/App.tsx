@@ -25,7 +25,7 @@ import SellerPortal from './components/oussama/SellerPortal'
 import { RoleRoute } from './components/zahid/common/RoleRoute'
 import { DemoDataProvider } from './contexts/data/DemoDataProvider'
 import { ThemeProvider } from './contexts/theme/ThemeProvider'
-import NotificationCenter from './components/zahid/common/NotificationCenter'
+import NotificationCenter from './components/manal/common/NotificationCenter'
 
 function App() {
   return (

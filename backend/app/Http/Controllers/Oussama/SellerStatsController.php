@@ -60,7 +60,6 @@ class SellerStatsController extends Controller
             ->count();
         $ordersChange = $prevOrders > 0 ? round((($currOrders - $prevOrders) / $prevOrders) * 100, 1) : 0;
 
-        // Build 30-day revenue series (oldest -> newest)
         $revenueLast30Days = [];
         for ($i = 29; $i >= 0; $i--) {
             $day = $now->copy()->subDays($i)->format('Y-m-d');
@@ -70,7 +69,6 @@ class SellerStatsController extends Controller
             $revenueLast30Days[] = round((float) $dayTotal, 2);
         }
 
-        // Build 12-month revenue series (oldest -> newest)
         $revenueLast12Months = [];
         for ($i = 11; $i >= 0; $i--) {
             $monthDate = $now->copy()->startOfMonth()->subMonths($i);
@@ -84,7 +82,6 @@ class SellerStatsController extends Controller
             ];
         }
 
-        // Top cities derived from real order shipping cities
         $cityCounts = $activeOrders
             ->map(fn (Order $o) => trim((string) ($o->shipping_city ?: '')))
             ->filter()
@@ -100,7 +97,6 @@ class SellerStatsController extends Controller
             ->values()
             ->all();
 
-        // Order status breakdown for the distribution chart
         $statusCounts = [
             'Processing' => $orders->where('status', 'processing')->count(),
             'Shipped' => $orders->where('status', 'shipped')->count(),

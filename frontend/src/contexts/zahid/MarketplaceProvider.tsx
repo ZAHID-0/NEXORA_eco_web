@@ -11,7 +11,7 @@ import {
   fetchBagItems,
   removeBagItem,
   updateBagItemQuantity,
-} from '../../services/zahid/bagService';
+} from '../../services/manal/bagService';
 import {
   fetchBackendLikedProductIds,
   setBackendProductLike,

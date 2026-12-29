@@ -11,7 +11,6 @@ BASE_DIR = Path(__file__).resolve().parents[4]
 ENV_PATH = Path(__file__).resolve().parents[3] / ".env"
 DATA_DIR = BASE_DIR / "frontend" / "src" / "data" / "zahid"
 
-
 def load_env():
     if not ENV_PATH.is_file():
         return
@@ -21,10 +20,8 @@ def load_env():
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
-
 def load_json(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
-
 
 def build_prompt(stores, products):
     return (
@@ -38,7 +35,6 @@ def build_prompt(stores, products):
         f"PRODUCTS:\n{json.dumps(products, ensure_ascii=False)}"
     )
 
-
 def parse_json(text):
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -49,7 +45,6 @@ def parse_json(text):
     except json.JSONDecodeError:
         match = re.search(r"\{.*\}", cleaned, re.DOTALL)
         return json.loads(match.group(0)) if match else {}
-
 
 def call_openrouter(message, history, stores, products, api_key):
     model = os.environ.get("OPENROUTER_MODEL", "openrouter/auto")
@@ -78,7 +73,6 @@ def call_openrouter(message, history, stores, products, api_key):
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     return parse_json(data["choices"][0]["message"]["content"])
-
 
 def clean_result(raw, stores, products, engine):
     valid_product_ids = {str(p.get("id")) for p in products}
@@ -112,7 +106,6 @@ def clean_result(raw, stores, products, engine):
         "engine": engine,
     }
 
-
 def attach_details(result, stores, products):
     store_map = {str(s.get("id")): s for s in stores}
     product_map = {str(p.get("id")): p for p in products}
@@ -144,7 +137,6 @@ def attach_details(result, stores, products):
         if item["id"] in product_map
     ]
     return result
-
 
 def simple_match(message, stores, products):
     text = message.lower()
@@ -189,7 +181,6 @@ def simple_match(message, stores, products):
 
     return {"reply": reply, "suggestionType": kind, "products": picked_products, "stores": picked_stores, "engine": "keyword"}
 
-
 def answer(payload, enrich=False):
     message = str(payload.get("message", "")).strip()
     history = payload.get("history") or []
@@ -216,7 +207,6 @@ def answer(payload, enrich=False):
         result = simple_match(message, stores, products)
 
     return attach_details(result, stores, products) if enrich else result
-
 
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, status, data):
@@ -247,7 +237,6 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
 
-
 def main():
     load_env()
     if "--serve" in sys.argv:
@@ -259,7 +248,6 @@ def main():
 
     payload = json.loads(sys.stdin.read() or "{}")
     print(json.dumps(answer(payload, enrich=False), ensure_ascii=False))
-
 
 if __name__ == "__main__":
     main()

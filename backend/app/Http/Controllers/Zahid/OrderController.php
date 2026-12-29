@@ -175,13 +175,19 @@ class OrderController extends Controller
                     $variant->stock += (int) $orderItem->quantity;
                     $variant->save();
                 }
+            } elseif ($nextStatus === 'completed') {
+                if (! in_array($lockedOrder->status, ['processing', 'shipped'], true)) {
+                    return response()->json([
+                        'errorMsg' => 'Invalid order status transition.',
+                    ], 422);
+                }
             } else {
                 if (! $isStoreOwner) {
                     return response()->json(['errorMsg' => 'Forbidden'], 403);
                 }
 
                 $allowedNextStatuses = [
-                    'processing' => ['shipped'],
+                    'processing' => ['shipped', 'completed'],
                     'shipped' => ['completed'],
                     'completed' => [],
                     'cancelled' => [],

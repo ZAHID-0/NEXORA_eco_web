@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Oussama;
+namespace App\Http\Controllers\Manal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Manal\Category;

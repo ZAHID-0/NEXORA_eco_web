@@ -10,16 +10,15 @@ use App\Http\Controllers\Oussama\SellerStatsController;
 use App\Http\Controllers\Manal\StoreController;
 use App\Http\Controllers\Oussama\ProductController;
 use App\Http\Controllers\Oussama\ProductLikeController;
-use App\Http\Controllers\Oussama\StoreCategoryController;
+use App\Http\Controllers\Manal\StoreCategoryController;
 use App\Http\Controllers\Oussama\StoreFollowController;
-use App\Http\Controllers\Oussama\StoreOwnerController;
 use App\Http\Controllers\Zahid\AccountController;
 use App\Http\Controllers\Oussama\AddressController;
 use App\Http\Controllers\Zahid\AuthController;
 use App\Http\Controllers\Zahid\ConversationController;
 use App\Http\Controllers\Zahid\MessageController;
 use App\Http\Controllers\Zahid\OrderController;
-use App\Http\Controllers\Oussama\PaymentController;
+use App\Http\Controllers\Zahid\PaymentController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -36,7 +35,6 @@ Route::get('/sellers/{id}', [SellerController::class, 'show'])->name('seller.sho
 
 Route::get('/products/{product}/reviews', [ReviewController::class, 'index'])->name('review.index');
 
-// middleware because the user should be verified to have accesss
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AccountController::class, 'show']);
@@ -54,10 +52,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/sellers', [SellerController::class, 'store'])->name('seller.store');
     Route::put('/sellers/{id}', [SellerController::class, 'update'])->name('seller.update');
     Route::delete('/sellers/{id}', [SellerController::class, 'destroy'])->name('seller.destroy');
-
-    Route::get('/stores/{store}/owners', [StoreOwnerController::class, 'index']);
-    Route::post('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'store']);
-    Route::delete('/stores/{store}/owners/{user}', [StoreOwnerController::class, 'destroy']);
 
     Route::get('/stores/{store}/categories', [StoreCategoryController::class, 'index']);
     Route::post('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'store']);

@@ -5,16 +5,18 @@ namespace App\Http\Controllers\Manal;
 use App\Http\Controllers\Controller;
 use App\Models\Manal\BagItem;
 use App\Models\Oussama\ProductVariant;
-use App\Models\Zahid\Shopper;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class BagController extends Controller
 {
     public function index(Request $request)
     {
-        $items = $this->shopperFor($request)->bagItems()
+        $shopper = $request->user()->shopper;
+        if (! $shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        $items = $shopper->bagItems()
             ->with('productVariant.product.store')
             ->orderBy('id')
             ->get();
@@ -24,122 +26,91 @@ class BagController extends Controller
 
     public function store(Request $request)
     {
+        $shopper = $request->user()->shopper;
+        if (! $shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
         $validated = $request->validate([
-            'product_variant_id' => ['required', 'integer', 'exists:product_variants,id'],
-            'quantity' => ['sometimes', 'integer', 'min:1'],
+            'product_variant_id' => 'required|integer|exists:product_variants,id',
+            'quantity' => 'sometimes|integer|min:1',
         ]);
 
-        $shopper = $this->shopperFor($request);
+        $variant = ProductVariant::with('product')->find($validated['product_variant_id']);
+        if (! $variant || $variant->product->status !== 'active' || $variant->stock === null) {
+            return response()->json(['errorMsg' => 'This product option is no longer available.'], 422);
+        }
+
         $quantity = (int) ($validated['quantity'] ?? 1);
+        $item = BagItem::where('shopper_id', $shopper->id)
+            ->where('product_variant_id', $variant->id)
+            ->first();
 
-        [$item, $wasCreated] = DB::transaction(function () use ($validated, $shopper, $quantity) {
-            $variant = ProductVariant::query()
-                ->with('product')
-                ->lockForUpdate()
-                ->findOrFail($validated['product_variant_id']);
+        $nextQuantity = ($item ? (int) $item->quantity : 0) + $quantity;
+        if ($nextQuantity > (int) $variant->stock) {
+            return response()->json(['errorMsg' => 'The requested quantity exceeds the available stock.'], 422);
+        }
 
-            if ($variant->product->status !== 'active' || $variant->stock === null) {
-                throw ValidationException::withMessages([
-                    'product_variant_id' => ['This product option is no longer available.'],
-                ]);
-            }
-
-            $item = BagItem::query()
-                ->where('shopper_id', $shopper->id)
-                ->where('product_variant_id', $variant->id)
-                ->lockForUpdate()
-                ->first();
-            $currentQuantity = (int) ($item?->quantity ?? 0);
-            $nextQuantity = $currentQuantity + $quantity;
-
-            if ($nextQuantity > (int) $variant->stock) {
-                throw ValidationException::withMessages([
-                    'quantity' => ['The requested quantity exceeds the available stock.'],
-                ]);
-            }
-
-            if ($item) {
-                $item->quantity = $nextQuantity;
-                $item->save();
-            } else {
-                $item = BagItem::create([
-                    'shopper_id' => $shopper->id,
-                    'product_variant_id' => $variant->id,
-                    'quantity' => $quantity,
-                ]);
-            }
-
-            return [$item->load('productVariant.product.store'), $currentQuantity === 0];
-        });
+        $duplicate = (bool) $item;
+        if ($item) {
+            $item->quantity = $nextQuantity;
+            $item->save();
+        } else {
+            $item = BagItem::create([
+                'shopper_id' => $shopper->id,
+                'product_variant_id' => $variant->id,
+                'quantity' => $quantity,
+            ]);
+        }
 
         return response()->json([
-            'item' => $item,
-            'duplicate' => ! $wasCreated,
-        ], $wasCreated ? 201 : 200);
+            'item' => $item->load('productVariant.product.store'),
+            'duplicate' => $duplicate,
+        ], $duplicate ? 200 : 201);
     }
 
     public function update(Request $request, $id)
     {
-        $validated = $request->validate([
-            'quantity' => ['required', 'integer', 'min:1'],
-        ]);
-        $shopper = $this->shopperFor($request);
-        $variantId = BagItem::query()
-            ->where('shopper_id', $shopper->id)
-            ->whereKey($id)
-            ->value('product_variant_id');
-        if (! $variantId) {
-            return response()->json(['errorMsg' => 'Bag item not found'], 404);
+        $shopper = $request->user()->shopper;
+        if (! $shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
-        $item = DB::transaction(function () use ($shopper, $id, $variantId, $validated) {
-            $variant = ProductVariant::query()
-                ->with('product')
-                ->lockForUpdate()
-                ->findOrFail($variantId);
-            $item = BagItem::query()
-                ->where('shopper_id', $shopper->id)
-                ->whereKey($id)
-                ->lockForUpdate()
-                ->first();
-            if (! $item) {
-                return null;
-            }
+        $validated = $request->validate([
+            'quantity' => 'required|integer|min:1',
+        ]);
 
-            $quantity = (int) $validated['quantity'];
-            if ($quantity > (int) $item->quantity) {
-                if ($variant->product->status !== 'active' || $variant->stock === null) {
-                    throw ValidationException::withMessages([
-                        'quantity' => ['This product option is no longer available.'],
-                    ]);
-                }
-
-                if ($quantity > (int) $variant->stock) {
-                    throw ValidationException::withMessages([
-                        'quantity' => ['The requested quantity exceeds the available stock.'],
-                    ]);
-                }
-            }
-
-            $item->quantity = $quantity;
-            $item->save();
-
-            return $item->load('productVariant.product.store');
-        });
-
+        $item = BagItem::where('shopper_id', $shopper->id)->find($id);
         if (! $item) {
             return response()->json(['errorMsg' => 'Bag item not found'], 404);
         }
 
-        return response()->json(['item' => $item]);
+        $variant = ProductVariant::with('product')->find($item->product_variant_id);
+        $quantity = (int) $validated['quantity'];
+
+        if ($quantity > (int) $item->quantity) {
+            if (! $variant || $variant->product->status !== 'active' || $variant->stock === null) {
+                return response()->json(['errorMsg' => 'This product option is no longer available.'], 422);
+            }
+            if ($quantity > (int) $variant->stock) {
+                return response()->json(['errorMsg' => 'The requested quantity exceeds the available stock.'], 422);
+            }
+        }
+
+        $item->quantity = $quantity;
+        $item->save();
+
+        return response()->json(['item' => $item->load('productVariant.product.store')]);
     }
 
     public function destroy(Request $request, $id)
     {
-        $item = BagItem::query()
-            ->where('shopper_id', $this->shopperFor($request)->id)
-            ->find($id);
+        $shopper = $request->user()->shopper;
+        if (! $shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
 
+        $item = BagItem::where('shopper_id', $shopper->id)->find($id);
         if (! $item) {
             return response()->json(['errorMsg' => 'Bag item not found'], 404);
         }
@@ -151,19 +122,13 @@ class BagController extends Controller
 
     public function clear(Request $request)
     {
-        BagItem::query()
-            ->where('shopper_id', $this->shopperFor($request)->id)
-            ->delete();
+        $shopper = $request->user()->shopper;
+        if (! $shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        BagItem::where('shopper_id', $shopper->id)->delete();
 
         return response()->json(['successMsg' => 'Bag cleared']);
-    }
-
-    private function shopperFor(Request $request): Shopper
-    {
-        $shopper = $request->user()->shopper;
-
-        abort_unless($shopper, 403, 'Only shoppers can manage a bag.');
-
-        return $shopper;
     }
 }

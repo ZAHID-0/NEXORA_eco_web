@@ -10,9 +10,9 @@ import {
   deleteAddress,
   fetchAddresses,
   updateAddress,
-} from '../../../services/oussama/addressService';
+} from '../../../services/manal/addressService';
 import { updateMe } from '../../../services/zahid/authService';
-import { fetchBackendOrders } from '../../../services/zahid/orderService';
+import { fetchBackendOrders } from '../../../services/manal/orderService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { Address } from '../../../types/manal';
 
