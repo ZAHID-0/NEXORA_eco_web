@@ -16,6 +16,7 @@ use App\Models\Zahid\Conversation;
 use App\Models\Zahid\Order;
 use App\Models\Zahid\Shopper;
 use App\Models\Zahid\User;
+use Database\Seeders\CategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -25,6 +26,19 @@ use Tests\TestCase;
 class BackendQaTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_category_seeder_is_repeatable(): void
+    {
+        $this->seed(CategorySeeder::class);
+        $this->assertDatabaseCount('categories', 9);
+        $this->assertDatabaseHas('categories', [
+            'slug' => 'tech',
+            'category_type' => 'both',
+        ]);
+
+        $this->seed(CategorySeeder::class);
+        $this->assertDatabaseCount('categories', 9);
+    }
 
     public function test_registration_login_profile_logout_and_password_hashing(): void
     {
