@@ -2,20 +2,20 @@
 
 namespace Tests\Feature;
 
-use App\Models\Category;
-use App\Models\Review;
-use App\Models\Seller;
-use App\Models\Store;
-use App\Models\Address;
-use App\Models\OrderItem;
-use App\Models\Payment;
-use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Models\BagItem;
-use App\Models\Conversation;
-use App\Models\Order;
-use App\Models\Shopper;
-use App\Models\User;
+use App\Models\Manal\Category;
+use App\Models\Manal\Review;
+use App\Models\Manal\Seller;
+use App\Models\Manal\Store;
+use App\Models\Oussama\Address;
+use App\Models\Zahid\OrderItem;
+use App\Models\Oussama\Payment;
+use App\Models\Oussama\Product;
+use App\Models\Oussama\ProductVariant;
+use App\Models\Manal\BagItem;
+use App\Models\Zahid\Conversation;
+use App\Models\Zahid\Order;
+use App\Models\Zahid\Shopper;
+use App\Models\Zahid\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -527,6 +527,20 @@ class BackendQaTest extends TestCase
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')->assertForbidden();
     }
 
+    public function test_store_owners_can_load_analytics_and_customer_data(): void
+    {
+        $store = $this->createStoreAndOwner('analytics-owner@example.test');
+        $owner = User::where('email', 'analytics-owner@example.test')->firstOrFail();
+        Sanctum::actingAs($owner);
+
+        $this->getJson('/api/stores/'.$store->Id_stores.'/analytics')
+            ->assertOk()
+            ->assertJsonPath('storeId', (string) $store->Id_stores);
+        $this->getJson('/api/stores/'.$store->Id_stores.'/customers')
+            ->assertOk()
+            ->assertJsonCount(0, 'customers');
+    }
+
     public function test_conversation_and_messages_are_scoped_to_user(): void
     {
         $user = $this->createShopper('chat@example.test');
@@ -568,6 +582,11 @@ class BackendQaTest extends TestCase
         ]);
         $productResponse->assertCreated();
         $productId = $productResponse->json('product.id');
+        $this->assertDatabaseHas('products', [
+            'id' => $productId,
+            'Id_stores' => $storeId,
+            'name' => 'Owned Product',
+        ]);
         $this->assertSame(2, $productResponse->json('product.variants') ? count($productResponse->json('product.variants')) : 0);
         $variantId = $productResponse->json('product.variants.0.id');
         $this->putJson('/api/product-variants/'.$variantId.'/stock', [

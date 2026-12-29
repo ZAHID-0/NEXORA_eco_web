@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\Seller;
-use App\Models\Shopper;
-use App\Models\User;
+use App\Models\Manal\Seller;
+use App\Models\Zahid\Shopper;
+use App\Models\Zahid\User;
 use Illuminate\Database\Seeder;
 
 class DemoAccountsSeeder extends Seeder
