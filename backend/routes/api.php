@@ -2,23 +2,24 @@
 
 use Illuminate\Support\Facades\Route;
 
-use App\Http\Controllers\Manal\CategoryController;
-use App\Http\Controllers\Manal\BagController;
-use App\Http\Controllers\Manal\ReviewController;
-use App\Http\Controllers\Manal\SellerController;
-use App\Http\Controllers\Manal\StoreController;
-use App\Http\Controllers\Oussama\ProductController;
-use App\Http\Controllers\Oussama\ProductLikeController;
-use App\Http\Controllers\Oussama\StoreCategoryController;
-use App\Http\Controllers\Oussama\StoreFollowController;
-use App\Http\Controllers\Oussama\StoreOwnerController;
-use App\Http\Controllers\Zahid\AccountController;
-use App\Http\Controllers\Zahid\AddressController;
-use App\Http\Controllers\Zahid\AuthController;
-use App\Http\Controllers\Zahid\ConversationController;
-use App\Http\Controllers\Zahid\MessageController;
-use App\Http\Controllers\Zahid\OrderController;
-use App\Http\Controllers\Oussama\PaymentController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\BagController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SellerController;
+use App\Http\Controllers\SellerStatsController;
+use App\Http\Controllers\StoreController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductLikeController;
+use App\Http\Controllers\StoreCategoryController;
+use App\Http\Controllers\StoreFollowController;
+use App\Http\Controllers\StoreOwnerController;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AddressController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -61,6 +62,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/stores/{store}/categories', [StoreCategoryController::class, 'index']);
     Route::post('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'store']);
     Route::delete('/stores/{store}/categories/{category}', [StoreCategoryController::class, 'destroy']);
+
+    Route::get('/stores/{store}/analytics', [SellerStatsController::class, 'analytics']);
+    Route::get('/stores/{store}/customers', [SellerStatsController::class, 'customers']);
 
     Route::post('/stores/{store}/products', [ProductController::class, 'store']);
     Route::put('/stores/{store}/products/{product}', [ProductController::class, 'update']);

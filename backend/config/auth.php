@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\Zahid\User;
+use App\Models\User;
 
 return [
 

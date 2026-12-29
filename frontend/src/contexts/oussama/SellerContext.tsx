@@ -16,7 +16,9 @@ import {
 } from '../../services/manal/storeService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
 import { fetchBackendOrders, updateBackendOrderStatus } from '../../services/zahid/orderService';
+import { fetchStoreAnalytics, fetchStoreCustomers } from '../../services/manal/storeManagementService';
 import type {
+  Customer,
   NewProductInput,
   OrderStatus,
   SellerContextValue,
@@ -89,6 +91,8 @@ function SellerProviderState({ children }: SellerProviderProps) {
   const [realStore, setRealStore] = useState<SellerStore>(EMPTY_REAL_STORE);
   const [realProducts, setRealProducts] = useState<SellerProduct[]>([]);
   const [realOrders, setRealOrders] = useState<SellerContextValue['orders']>([]);
+  const [realCustomers, setRealCustomers] = useState<Customer[]>([]);
+  const [realStats, setRealStats] = useState<SellerStats>(EMPTY_STATS);
   const [demoStoreState, setDemoStoreState] = useState<SellerStore>(demoStore);
   const [demoProductsState, setDemoProductsState] = useState<SellerProduct[]>(demoProducts);
   const [demoOrdersState, setDemoOrdersState] = useState(demoOrders);
@@ -115,6 +119,9 @@ function SellerProviderState({ children }: SellerProviderProps) {
         if (!mine) {
           setRealStore(EMPTY_REAL_STORE);
           setRealProducts([]);
+          setRealOrders([]);
+          setRealCustomers([]);
+          setRealStats(EMPTY_STATS);
           setStoreVersion((v) => v + 1);
           return;
         }
@@ -128,6 +135,7 @@ function SellerProviderState({ children }: SellerProviderProps) {
           banner: mine.banner_url ?? '',
           color: mine.theme_color ?? '#2563EB',
           visits: mine.visit_count ?? 0,
+          followers: 0,
           ownerId: String(user.id),
           createdAt: mine.created_at ? mine.created_at.slice(0, 10) : '',
           shipping: mine.shipping_policy ?? '',
@@ -138,12 +146,23 @@ function SellerProviderState({ children }: SellerProviderProps) {
         };
         setRealStore(mapped);
         setStoreVersion((v) => v + 1);
-        const [storeProducts, backendOrders] = await Promise.all([
+        const [storeProducts, backendOrders, analytics, customerData] = await Promise.all([
           fetchBackendStoreProducts(mine.Id_stores, true),
           fetchBackendOrders(),
+          fetchStoreAnalytics(mine.Id_stores).catch(() => null),
+          fetchStoreCustomers(mine.Id_stores).catch(() => null),
         ]);
         if (active) {
           setRealProducts(storeProducts);
+          if (analytics) {
+            setRealStats(analytics);
+            setRealStore((current) => current.id === mapped.id
+              ? { ...current, followers: analytics.followers }
+              : current);
+          }
+          if (customerData) {
+            setRealCustomers(customerData.customers);
+          }
           setRealOrders(backendOrders
             .filter((order) => Number(order.store_id ?? mine.Id_stores) === mine.Id_stores)
             .map((order) => ({
@@ -354,10 +373,10 @@ function SellerProviderState({ children }: SellerProviderProps) {
     storeVersion,
     products: activeProducts,
     orders: isDemo ? demoOrdersState : realOrders,
-    customers: isDemo ? demoCustomers : [],
-    stats: isDemo ? stats : EMPTY_STATS,
-    customerDirectoryAvailable: isDemo,
-    analyticsAvailable: isDemo,
+    customers: isDemo ? demoCustomers : realCustomers,
+    stats: isDemo ? stats : realStats,
+    customerDirectoryAvailable: true,
+    analyticsAvailable: true,
     activePage,
     setActivePage,
     goToPage,

@@ -1,4 +1,5 @@
 import { apiRequest } from './api';
+import type { Customer, SellerStats } from '../../types/oussama';
 
 export interface StoreCategory {
   Id_categories: number;
@@ -48,4 +49,16 @@ export function removeStoreOwner(storeId: string | number, userId: number): Prom
   return apiRequest<void>(`/api/stores/${storeId}/owners/${userId}`, {
     method: 'DELETE',
   });
+}
+
+export function fetchStoreAnalytics(
+  storeId: string | number,
+): Promise<SellerStats & { followers: number }> {
+  return apiRequest<SellerStats & { followers: number }>(`/api/stores/${storeId}/analytics`);
+}
+
+export function fetchStoreCustomers(
+  storeId: string | number,
+): Promise<{ customers: Customer[] }> {
+  return apiRequest<{ customers: Customer[] }>(`/api/stores/${storeId}/customers`);
 }
