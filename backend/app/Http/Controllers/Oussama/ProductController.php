@@ -61,17 +61,13 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        $isOwner = DB::table('store_owners')
-            ->where('Id_stores', $selectedStore->Id_stores)
-            ->where('user_id', $request->user()->id)
-            ->exists();
-        if (! $isOwner) {
+        if (! $selectedStore->isOwnedBy((int) $request->user()->id)) {
             return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'category' => 'nullable|string|max:255',
+            'category' => 'required|string|max:255',
             'description' => 'nullable|string',
             'price' => 'required|numeric|gt:0',
             'oldPrice' => 'nullable|numeric|min:0',
@@ -93,16 +89,15 @@ class ProductController extends Controller
             ], 422);
         }
 
-        $categoryId = null;
-        if (! empty($validated['category'])) {
-            $category = Category::where('name', $validated['category'])->first();
-            if (! $category) {
-                throw ValidationException::withMessages([
-                    'category' => ['Select an existing product category.'],
-                ]);
-            }
-            $categoryId = $category->Id_categories;
+        $category = Category::where('name', $validated['category'])
+            ->whereIn('category_type', ['product', 'both'])
+            ->first();
+        if (! $category) {
+            throw ValidationException::withMessages([
+                'category' => ['Select an existing product category.'],
+            ]);
         }
+        $categoryId = $category->Id_categories;
 
         $item = DB::transaction(function () use ($selectedStore, $validated, $categoryId, $colors, $price, $oldPrice) {
             $item = Product::create([
@@ -143,11 +138,7 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        $isOwner = DB::table('store_owners')
-            ->where('Id_stores', $selectedStore->Id_stores)
-            ->where('user_id', $request->user()->id)
-            ->exists();
-        if (! $isOwner) {
+        if (! $selectedStore->isOwnedBy((int) $request->user()->id)) {
             return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
@@ -161,7 +152,7 @@ class ProductController extends Controller
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'category' => 'sometimes|nullable|string|max:255',
+            'category' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|nullable|string',
             'price' => 'sometimes|required|numeric|gt:0',
             'oldPrice' => 'sometimes|nullable|numeric|min:0',
@@ -180,7 +171,9 @@ class ProductController extends Controller
 
         if (array_key_exists('category', $validated)) {
             if (! empty($validated['category'])) {
-                $category = Category::where('name', $validated['category'])->first();
+                $category = Category::where('name', $validated['category'])
+                    ->whereIn('category_type', ['product', 'both'])
+                    ->first();
                 if (! $category) {
                     throw ValidationException::withMessages([
                         'category' => ['Select an existing product category.'],
@@ -293,11 +286,7 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        $isOwner = DB::table('store_owners')
-            ->where('Id_stores', $selectedStore->Id_stores)
-            ->where('user_id', $request->user()->id)
-            ->exists();
-        if (! $isOwner) {
+        if (! $selectedStore->isOwnedBy((int) $request->user()->id)) {
             return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
@@ -336,11 +325,7 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Product variant not found'], 404);
         }
 
-        $isOwner = DB::table('store_owners')
-            ->where('Id_stores', $selectedVariant->product->Id_stores)
-            ->where('user_id', $request->user()->id)
-            ->exists();
-        if (! $isOwner) {
+        if (! $selectedVariant->product->store->isOwnedBy((int) $request->user()->id)) {
             return response()->json(['errorMsg' => 'Forbidden'], 403);
         }
 
@@ -359,7 +344,8 @@ class ProductController extends Controller
     private function visibleProducts(Request $request)
     {
         $ownedStoreIds = $request->user()
-            ? DB::table('store_owners')->where('user_id', $request->user()->id)->pluck('Id_stores')
+            ? Store::whereHas('seller', fn ($query) => $query->where('user_id', $request->user()->id))
+                ->pluck('Id_stores')
             : collect();
 
         return Product::query()->where(function ($query) use ($ownedStoreIds) {

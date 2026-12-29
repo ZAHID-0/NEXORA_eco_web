@@ -32,7 +32,7 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:categories,slug',
-            'category_type' => 'required|string|max:50',
+            'category_type' => 'required|in:product,store,both',
         ]);
 
         $category = Category::create($validated);
@@ -54,8 +54,17 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255|unique:categories,slug,' . $id . ',Id_categories',
-            'category_type' => 'required|string|max:50',
+            'category_type' => 'required|in:product,store,both',
         ]);
+
+        if (
+            ($validated['category_type'] === 'product' && $category->stores()->exists())
+            || ($validated['category_type'] === 'store' && $category->products()->exists())
+        ) {
+            return response()->json([
+                'errorMsg' => 'The category type cannot exclude stores or products already assigned to it.',
+            ], 409);
+        }
 
         $category->fill($validated);
         $category->save();
@@ -72,6 +81,12 @@ class CategoryController extends Controller
 
         if (!$category) {
             return response()->json(['errorMsg' => 'Category not found'], 404);
+        }
+
+        if ($category->stores()->exists() || $category->products()->exists()) {
+            return response()->json([
+                'errorMsg' => 'A category assigned to a store or product cannot be deleted.',
+            ], 409);
         }
 
         $category->delete();

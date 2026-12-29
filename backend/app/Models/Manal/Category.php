@@ -4,7 +4,6 @@ namespace App\Models\Manal;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Models\Oussama\Product;
 use App\Models\Manal\Store;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +12,7 @@ class Category extends Model
 {
     use HasFactory;
 
-    const UPDATED_AT = null;
+    public const UPDATED_AT = null;
 
     protected $table = 'categories';
 
@@ -21,16 +20,9 @@ class Category extends Model
 
     protected $fillable = ['name', 'slug', 'category_type'];
 
-    public function stores(): BelongsToMany
+    public function stores(): HasMany
     {
-        return $this->belongsToMany(
-            Store::class,
-            'store_categories',
-            'Id_categories',
-            'Id_stores',
-            'Id_categories',
-            'Id_stores'
-        );
+        return $this->hasMany(Store::class, 'Id_categories', 'Id_categories');
     }
 
     public function products(): HasMany

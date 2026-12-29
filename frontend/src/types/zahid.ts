@@ -42,6 +42,7 @@ export interface Store {
   id: string;
   name: string;
   category: string;
+  categoryId?: string;
   city: string;
   description: string;
   logo: string;
@@ -189,6 +190,7 @@ export interface ZahidUser {
 
 export interface BackendStore {
   Id_stores: number;
+  Id_categories?: number | null;
   name: string;
   slug: string;
   city: string;
@@ -203,12 +205,14 @@ export interface BackendStore {
   free_shipping_threshold?: number | string | null;
   visit_count?: number;
   created_at?: string;
+  category?: { Id_categories: number; name: string; category_type?: string } | null;
 }
 
 export interface CreateStorePayload {
   name: string;
   slug: string;
   city: string;
+  category_id: number;
   description?: string;
   logo_url?: string;
   banner_url?: string;

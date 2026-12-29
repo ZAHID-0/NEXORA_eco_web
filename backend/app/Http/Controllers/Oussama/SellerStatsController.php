@@ -218,9 +218,6 @@ class SellerStatsController extends Controller
 
     private function isStoreOwner(int $storeId, int $userId): bool
     {
-        return DB::table('store_owners')
-            ->where('Id_stores', $storeId)
-            ->where('user_id', $userId)
-            ->exists();
+        return Store::with('seller')->find($storeId)?->isOwnedBy($userId) ?? false;
     }
 }
