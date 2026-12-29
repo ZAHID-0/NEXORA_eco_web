@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Manal;
 
 use App\Http\Controllers\Controller;
+use App\Models\Oussama\ProductVariant;
 use App\Models\Zahid\Shopper;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class BagController extends Controller
 {
@@ -24,16 +26,22 @@ class BagController extends Controller
             'product_variant_id' => ['required', 'integer', 'exists:product_variants,id'],
         ]);
 
-        $shopper = $this->shopperFor($request);
-        $item = $shopper->bagItems()
-            ->where('product_variant_id', $validated['product_variant_id'])
-            ->first();
+        $variantIsAvailable = ProductVariant::query()
+            ->whereKey($validated['product_variant_id'])
+            ->where('stock', '>', 0)
+            ->whereHas('product', static fn ($query) => $query->where('status', 'active'))
+            ->exists();
 
-        if (! $item) {
-            $item = $shopper->bagItems()->create([
-                'product_variant_id' => $validated['product_variant_id'],
+        if (! $variantIsAvailable) {
+            throw ValidationException::withMessages([
+                'product_variant_id' => ['This product option is no longer available.'],
             ]);
         }
+
+        $shopper = $this->shopperFor($request);
+        $item = $shopper->bagItems()->firstOrCreate([
+            'product_variant_id' => $validated['product_variant_id'],
+        ]);
 
         $item->load('productVariant.product.store');
 
@@ -45,6 +53,11 @@ class BagController extends Controller
 
     public function update(Request $request, $id)
     {
+        $shopper = $this->shopperFor($request);
+        if (! $shopper->bagItems()->whereKey($id)->exists()) {
+            return response()->json(['errorMsg' => 'Bag item not found'], 404);
+        }
+
         return response()->json([
             'errorMsg' => 'Bag items do not support quantity updates',
         ], 422);

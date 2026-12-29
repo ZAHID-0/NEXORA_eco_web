@@ -294,6 +294,59 @@ class BackendQaTest extends TestCase
         $this->assertDatabaseCount('orders', 1);
     }
 
+    public function test_cancelling_a_processing_order_restores_variant_stock_once(): void
+    {
+        $user = $this->createShopper('cancel-order@example.test');
+        $store = $this->createStoreAndOwner();
+        $product = $this->createProduct($store);
+        $variant = $product->variants()->firstOrFail();
+        $variant->stock = 1;
+        $variant->save();
+        $order = Order::create([
+            'user_id' => $user->id,
+            'store_id' => $store->Id_stores,
+            'subtotal' => 200,
+            'shipping_fee' => 0,
+            'total' => 200,
+            'country' => 'Morocco',
+            'status' => 'processing',
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 2,
+            'unit_price' => 100,
+            'total' => 200,
+        ]);
+
+        $storeOwner = User::findOrFail($store->seller->user_id);
+        Sanctum::actingAs($storeOwner);
+        $this->getJson('/api/orders')->assertOk()->assertJsonCount(1);
+        $this->getJson('/api/orders/'.$order->id)->assertOk();
+
+        Sanctum::actingAs($user);
+        $this->patchJson('/api/orders/'.$order->id.'/status', [
+            'status' => 'shipped',
+        ])->assertForbidden();
+
+        $this->patchJson('/api/orders/'.$order->id.'/status', [
+            'status' => 'cancelled',
+        ])->assertOk();
+        $this->assertDatabaseHas('product_variants', [
+            'id' => $variant->id,
+            'stock' => 3,
+        ]);
+
+        $this->patchJson('/api/orders/'.$order->id.'/status', [
+            'status' => 'cancelled',
+        ])->assertOk();
+        $this->assertDatabaseHas('product_variants', [
+            'id' => $variant->id,
+            'stock' => 3,
+        ]);
+    }
+
     public function test_checkout_rejects_empty_cross_store_and_invalid_variant_requests(): void
     {
         $user = $this->createShopper('checkout-errors@example.test');
@@ -383,10 +436,16 @@ class BackendQaTest extends TestCase
             'amount' => 100,
         ])->assertUnprocessable();
 
-        $this->postJson('/api/orders/'.$order->id.'/payments', [
+        $paymentResponse = $this->postJson('/api/orders/'.$order->id.'/payments', [
             'provider' => 'cod',
             'amount' => 120,
         ])->assertCreated();
+        $paymentId = $paymentResponse->json('payment.id');
+        $this->postJson('/api/orders/'.$order->id.'/payments', [
+            'provider' => 'cod',
+            'amount' => 120,
+        ])->assertOk()->assertJsonPath('payment.id', $paymentId);
+        $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
             'status' => 'pending',
@@ -457,6 +516,49 @@ class BackendQaTest extends TestCase
         $this->putJson('/api/stores/'.$storeId.'/products/'.$productId, [
             'name' => 'Hijacked',
         ])->assertForbidden();
+    }
+
+    public function test_product_option_edits_preserve_variants_and_protect_saved_bag_items(): void
+    {
+        $sellerUser = $this->createSellerUser('variant-edit@example.test');
+        $store = Store::create([
+            'seller_id' => $sellerUser->seller->id,
+            'name' => 'Variant Store',
+            'slug' => 'variant-store',
+            'city' => 'Casablanca',
+        ]);
+        DB::table('store_owners')->insert([
+            'Id_stores' => $store->Id_stores,
+            'user_id' => $sellerUser->id,
+            'created_at' => now(),
+        ]);
+        $product = $this->createProduct($store);
+        $black = $product->variants()->where('option_value', 'Black')->firstOrFail();
+        Sanctum::actingAs($sellerUser);
+
+        $this->putJson('/api/stores/'.$store->Id_stores.'/products/'.$product->id, [
+            'colors' => ['Black', 'Red'],
+            'stock' => 8,
+        ])->assertOk();
+        $this->assertSame(
+            (int) $black->id,
+            (int) $product->variants()->where('option_value', 'Black')->value('id'),
+        );
+
+        $red = $product->variants()->where('option_value', 'Red')->firstOrFail();
+        $shopper = $this->createShopper('variant-bag@example.test');
+        BagItem::create([
+            'shopper_id' => $shopper->shopper->id,
+            'product_variant_id' => $red->id,
+        ]);
+
+        $this->putJson('/api/stores/'.$store->Id_stores.'/products/'.$product->id, [
+            'colors' => ['Black'],
+        ])->assertConflict();
+        $this->assertDatabaseHas('bag_items', [
+            'shopper_id' => $shopper->shopper->id,
+            'product_variant_id' => $red->id,
+        ]);
     }
 
     public function test_delete_default_address_selects_another_default(): void

@@ -16,7 +16,6 @@ use App\Http\Controllers\Zahid\AccountController;
 use App\Http\Controllers\Zahid\AddressController;
 use App\Http\Controllers\Zahid\AuthController;
 use App\Http\Controllers\Zahid\ConversationController;
-use App\Http\Controllers\Zahid\LikeController;
 use App\Http\Controllers\Zahid\MessageController;
 use App\Http\Controllers\Zahid\OrderController;
 use App\Http\Controllers\Oussama\PaymentController;
@@ -92,8 +91,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/bag/{id}', [BagController::class, 'destroy']);
     Route::delete('/bag', [BagController::class, 'clear']);
 
-    Route::get('/likes', [LikeController::class, 'index']);
-    Route::post('/likes/{product}/toggle', [LikeController::class, 'toggle']);
+    Route::get('/likes', [ProductLikeController::class, 'index']);
+    Route::post('/likes/{product}/toggle', [ProductLikeController::class, 'toggle']);
 
     Route::post('/conversation/open', [ConversationController::class, 'open']);
     Route::get('/conversation/messages', [MessageController::class, 'index']);

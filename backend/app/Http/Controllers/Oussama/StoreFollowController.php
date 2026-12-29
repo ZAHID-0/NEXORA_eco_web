@@ -11,6 +11,8 @@ class StoreFollowController extends Controller
 {
     public function store(Request $request, $store)
     {
+        abort_unless($request->user()->shopper, 403, 'Only shoppers can follow stores.');
+
         $selectedStore = Store::find($store);
 
         if (!$selectedStore) {
@@ -19,32 +21,27 @@ class StoreFollowController extends Controller
 
         $userId = $request->user()->id;
 
-        $exists = DB::table('store_follows')
-            ->where('user_id', $userId)
-            ->where('Id_stores', $selectedStore->Id_stores)
-            ->exists();
-
-        if (!$exists) {
-            DB::table('store_follows')->insert([
-                'user_id' => $userId,
-                'Id_stores' => $selectedStore->Id_stores,
-                'created_at' => now(),
-            ]);
-        }
+        $inserted = DB::table('store_follows')->insertOrIgnore([
+            'user_id' => $userId,
+            'Id_stores' => $selectedStore->Id_stores,
+            'created_at' => now(),
+        ]);
 
         $followersCount = DB::table('store_follows')
             ->where('Id_stores', $selectedStore->Id_stores)
             ->count();
 
         return response()->json([
-            'successMsg' => $exists ? 'Store already followed' : 'Store followed successfully',
+            'successMsg' => $inserted ? 'Store followed successfully' : 'Store already followed',
             'following' => true,
             'followers_count' => $followersCount,
-        ], $exists ? 200 : 201);
+        ], $inserted ? 201 : 200);
     }
 
     public function destroy(Request $request, $store)
     {
+        abort_unless($request->user()->shopper, 403, 'Only shoppers can unfollow stores.');
+
         $selectedStore = Store::find($store);
 
         if (!$selectedStore) {

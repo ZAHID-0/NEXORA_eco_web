@@ -32,6 +32,20 @@ const statusBadgeStyles: Record<OrderStatus, string> = {
   cancelled: 'bg-red-100 text-red-700',
 };
 
+const statusTransitions: Record<OrderStatus, OrderStatus[]> = {
+  processing: ['processing', 'in_transit', 'cancelled'],
+  in_transit: ['in_transit', 'delivered'],
+  delivered: ['delivered'],
+  cancelled: ['cancelled'],
+};
+
+const statusLabels: Record<OrderStatus, string> = {
+  processing: 'Processing',
+  in_transit: 'In transit',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
+
 function DashboardContent() {
   const {
     store,
@@ -385,10 +399,11 @@ function DashboardContent() {
                             statusBadgeStyles[order.status]
                           }`}
                         >
-                          <option value="processing">Processing</option>
-                          <option value="in_transit">In transit</option>
-                          <option value="delivered">Delivered</option>
-                          <option value="cancelled">Cancelled</option>
+                          {statusTransitions[order.status].map((status) => (
+                            <option key={status} value={status}>
+                              {statusLabels[status]}
+                            </option>
+                          ))}
                         </select>
                       </td>
                     </tr>

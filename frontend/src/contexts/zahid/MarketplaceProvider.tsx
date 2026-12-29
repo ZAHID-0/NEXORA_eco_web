@@ -11,7 +11,10 @@ import {
   fetchBagItems,
   removeBagItem,
 } from '../../services/zahid/bagService';
-import { setBackendProductLike } from '../../services/oussama/likeService';
+import {
+  fetchBackendLikedProductIds,
+  setBackendProductLike,
+} from '../../services/oussama/likeService';
 import { followStore, unfollowStore } from '../../services/oussama/followService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
 import { notifyRequestError, notifyUser } from '../../services/zahid/notifications';
@@ -81,6 +84,23 @@ export function MarketplaceProvider({ children }: MarketplaceProviderProps) {
         setBagError(error instanceof ApiError
           ? error.message
           : 'Your shopping bag could not be loaded.');
+      });
+
+    return () => { active = false; };
+  }, [isRealShopper, userId]);
+
+  useEffect(() => {
+    if (!isRealShopper || userId === undefined) return undefined;
+
+    let active = true;
+    fetchBackendLikedProductIds()
+      .then((ids) => {
+        if (!active) return;
+        setFavoriteProductIds(ids);
+        setFavoriteOwnerId(userId);
+      })
+      .catch((error: unknown) => {
+        if (active) notifyRequestError(error, 'Your liked products could not be loaded.');
       });
 
     return () => { active = false; };

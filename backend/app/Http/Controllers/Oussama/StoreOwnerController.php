@@ -24,6 +24,12 @@ class StoreOwnerController extends Controller
             return response()->json(['errorMsg' => 'User not found'], 404);
         }
 
+        if (! $targetUser->seller) {
+            return response()->json([
+                'errorMsg' => 'Only seller accounts can be added as store owners.',
+            ], 422);
+        }
+
         $isOwner = DB::table('store_owners')
             ->where('Id_stores', $selectedStore->Id_stores)
             ->where('user_id', $request->user()->id)
@@ -44,15 +50,15 @@ class StoreOwnerController extends Controller
             ], 200);
         }
 
-        DB::table('store_owners')->insert([
+        $inserted = DB::table('store_owners')->insertOrIgnore([
             'Id_stores' => $selectedStore->Id_stores,
             'user_id' => $targetUser->id,
             'created_at' => now(),
         ]);
 
         return response()->json([
-            'successMsg' => 'Owner added successfully',
-        ], 201);
+            'successMsg' => $inserted ? 'Owner added successfully' : 'User is already an owner of this store',
+        ], $inserted ? 201 : 200);
     }
 
     public function destroy(Request $request, $store, $user)
@@ -85,6 +91,12 @@ class StoreOwnerController extends Controller
 
         if (!$exists) {
             return response()->json(['errorMsg' => 'Owner not found'], 404);
+        }
+
+        if ((int) $selectedStore->seller?->user_id === (int) $targetUser->id) {
+            return response()->json([
+                'errorMsg' => 'The principal store owner cannot be removed.',
+            ], 422);
         }
 
         $ownersCount = DB::table('store_owners')

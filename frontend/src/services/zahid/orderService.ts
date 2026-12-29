@@ -28,16 +28,6 @@ export function createBackendOrder(payload: {
   });
 }
 
-export function createBackendPayment(
-  orderId: number,
-  payload: { provider: 'card' | 'cod'; amount: number; currency?: string },
-): Promise<{ payment: unknown }> {
-  return apiRequest<{ payment: unknown }>(`/api/orders/${orderId}/payments`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
 export function updateBackendOrderStatus(
   orderId: number,
   status: 'processing' | 'shipped' | 'completed' | 'cancelled',
