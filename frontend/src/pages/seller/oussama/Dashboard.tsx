@@ -33,7 +33,7 @@ const statusBadgeStyles: Record<OrderStatus, string> = {
 };
 
 const statusTransitions: Record<OrderStatus, OrderStatus[]> = {
-  processing: ['processing', 'in_transit', 'cancelled'],
+  processing: ['processing', 'in_transit', 'delivered', 'cancelled'],
   in_transit: ['in_transit', 'delivered'],
   delivered: ['delivered'],
   cancelled: ['cancelled'],

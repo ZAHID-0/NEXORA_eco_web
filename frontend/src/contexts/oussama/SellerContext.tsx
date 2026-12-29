@@ -15,7 +15,7 @@ import {
   updateBackendStore,
 } from '../../services/manal/storeService';
 import { useAuthUser } from '../../services/zahid/useAuthUser';
-import { fetchBackendOrders, updateBackendOrderStatus } from '../../services/zahid/orderService';
+import { fetchBackendOrders, updateBackendOrderStatus } from '../../services/manal/orderService';
 import { fetchStoreAnalytics, fetchStoreCustomers } from '../../services/manal/storeManagementService';
 import type {
   Customer,

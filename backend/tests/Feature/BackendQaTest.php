@@ -374,6 +374,42 @@ class BackendQaTest extends TestCase
         ]);
     }
 
+    public function test_shopper_can_mark_order_completed_and_rate_product(): void
+    {
+        $user = $this->createShopper('complete-order@example.test');
+        $store = $this->createStoreAndOwner('complete-seller@example.test');
+        $product = $this->createProduct($store);
+        $variant = $product->variants()->firstOrFail();
+
+        $order = Order::create([
+            'user_id' => $user->id,
+            'store_id' => $store->Id_stores,
+            'subtotal' => 100,
+            'shipping_fee' => 0,
+            'total' => 100,
+            'country' => 'Morocco',
+            'status' => 'processing',
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 100,
+            'total' => 100,
+        ]);
+
+        Sanctum::actingAs($user);
+        $this->patchJson('/api/orders/'.$order->id.'/status', [
+            'status' => 'completed',
+        ])->assertOk()->assertJsonPath('status', 'completed');
+
+        $this->postJson('/api/products/'.$product->id.'/reviews', [
+            'rating' => 5,
+            'comment' => 'Great product!',
+        ])->assertCreated()->assertJsonPath('review.rating', 5);
+    }
+
     public function test_checkout_rejects_empty_cross_store_and_invalid_variant_requests(): void
     {
         $user = $this->createShopper('checkout-errors@example.test');
@@ -518,16 +554,11 @@ class BackendQaTest extends TestCase
             ->assertJsonPath('followedStoreIds', []);
     }
 
-    public function test_store_has_one_owner_and_one_store_category(): void
+    public function test_seller_can_own_only_one_store_and_store_has_one_category(): void
     {
         $store = $this->createStoreAndOwner('principal-store-owner@example.test');
         $principal = User::where('email', 'principal-store-owner@example.test')->firstOrFail();
-        $legacyCoOwner = $this->createSellerUser('legacy-co-owner@example.test');
-        DB::table('store_owners')->insert([
-            'Id_stores' => $store->Id_stores,
-            'user_id' => $legacyCoOwner->id,
-            'created_at' => now(),
-        ]);
+        $otherSeller = $this->createSellerUser('other-seller@example.test');
         $category = Category::create([
             'name' => 'QA Category',
             'slug' => 'qa-category-'.uniqid(),
@@ -535,17 +566,13 @@ class BackendQaTest extends TestCase
         ]);
         Sanctum::actingAs($principal);
 
-        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')
-            ->assertOk()
-            ->assertJsonPath('principal_owner_user_id', $principal->id)
-            ->assertJsonCount(1, 'owners');
-        $this->postJson('/api/stores/'.$store->Id_stores.'/owners/'.$principal->id)
-            ->assertConflict();
-        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')
-            ->assertOk()
-            ->assertJsonCount(1, 'owners');
-        $this->deleteJson('/api/stores/'.$store->Id_stores.'/owners/'.$principal->id)
-            ->assertUnprocessable();
+        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')->assertNotFound();
+        $this->postJson('/api/stores', [
+            'name' => 'Second Store',
+            'slug' => 'second-store-'.uniqid(),
+            'city' => 'Rabat',
+            'category_id' => $category->Id_categories,
+        ])->assertConflict();
 
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')
             ->assertOk()
@@ -577,10 +604,9 @@ class BackendQaTest extends TestCase
         ]);
 
         Sanctum::actingAs($this->createShopper('unrelated-store-shopper@example.test'));
-        $this->getJson('/api/stores/'.$store->Id_stores.'/owners')->assertForbidden();
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')->assertForbidden();
 
-        Sanctum::actingAs($legacyCoOwner);
+        Sanctum::actingAs($otherSeller);
         $this->getJson('/api/stores/'.$store->Id_stores.'/categories')->assertForbidden();
     }
 
@@ -760,11 +786,6 @@ class BackendQaTest extends TestCase
             'slug' => 'variant-store',
             'city' => 'Casablanca',
         ]);
-        DB::table('store_owners')->insert([
-            'Id_stores' => $store->Id_stores,
-            'user_id' => $sellerUser->id,
-            'created_at' => now(),
-        ]);
         $product = $this->createProduct($store);
         $black = $product->variants()->where('option_value', 'Black')->firstOrFail();
         Sanctum::actingAs($sellerUser);
@@ -912,11 +933,6 @@ class BackendQaTest extends TestCase
             'name' => 'QA Store '.uniqid(),
             'slug' => 'qa-store-'.uniqid(),
             'city' => 'Casablanca',
-        ]);
-        DB::table('store_owners')->insert([
-            'Id_stores' => $store->Id_stores,
-            'user_id' => $sellerUser->id,
-            'created_at' => now(),
         ]);
         return $store;
     }

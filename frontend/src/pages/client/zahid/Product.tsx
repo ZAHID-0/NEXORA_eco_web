@@ -6,7 +6,7 @@ import productPlaceholder from '../../../assets/placeholders/product.svg';
 import storeLogoPlaceholder from '../../../assets/placeholders/store-logo.svg';
 import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import { MarketplacePage, ProductGrid } from '../../../components/zahid/common/ZahidCommon';
-import RatingStars from '../../../components/zahid/common/RatingStars';
+import RatingStars from '../../../components/manal/common/RatingStars';
 import { fetchBackendProduct, fetchBackendProducts, fetchBackendStoreProducts } from '../../../services/oussama/productService';
 import { fetchBackendStore } from '../../../services/manal/storeService';
 import {
@@ -15,7 +15,7 @@ import {
   fetchBackendReviews,
   updateBackendReview,
 } from '../../../services/manal/reviewService';
-import { fetchBackendOrders } from '../../../services/zahid/orderService';
+import { fetchBackendOrders } from '../../../services/manal/orderService';
 import { useAuthUser } from '../../../services/zahid/useAuthUser';
 import type { Product as ProductType, Store } from '../../../types/zahid';
 import type { BackendReview } from '../../../services/manal/reviewService';

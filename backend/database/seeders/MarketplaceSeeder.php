@@ -25,7 +25,6 @@ class MarketplaceSeeder extends Seeder
         $this->call(CategorySeeder::class);
         $categories = Category::all()->keyBy('name');
 
-        // 2. Seed 3 real stores with their own real seller accounts (shared password: nexora123)
         $storesConfig = [
             [
                 'seller_name' => 'Lumen Audio Owner',
@@ -150,11 +149,6 @@ class MarketplaceSeeder extends Seeder
                 $firstStore = $store;
             }
 
-            DB::table('store_owners')->updateOrInsert(
-                ['Id_stores' => $store->Id_stores, 'user_id' => $sellerUser->id],
-                ['created_at' => now()]
-            );
-
             foreach ($config['products'] as $pData) {
                 $colors = $pData['colors'];
                 unset($pData['colors']);
@@ -205,7 +199,6 @@ class MarketplaceSeeder extends Seeder
             }
         }
 
-        // 3. Seed 1 real shopper account with a default address and 1 sample order
         $shopperUser = User::firstOrCreate(
             ['email' => 'shopper@nexora.local'],
             [

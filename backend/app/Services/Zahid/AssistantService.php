@@ -64,7 +64,6 @@ class AssistantService
             ])
             ->all();
 
-        // Send compact catalog (without image URLs/base64) to keep AI fast and cheap.
         $aiStores = array_map(static fn ($s) => [
             'id' => $s['id'],
             'name' => $s['name'],

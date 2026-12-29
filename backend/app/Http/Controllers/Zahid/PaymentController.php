@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Oussama;
+namespace App\Http\Controllers\Zahid;
 
 use App\Http\Controllers\Controller;
 use App\Models\Zahid\Order;

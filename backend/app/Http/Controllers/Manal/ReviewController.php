@@ -22,7 +22,9 @@ class ReviewController extends Controller
 
     public function store(Request $request, $product)
     {
-        abort_unless($request->user()->shopper, 403, 'Only shoppers can review products.');
+        if (! $request->user()->shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
 
         $validated = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
@@ -75,7 +77,9 @@ class ReviewController extends Controller
             return response()->json(['errorMsg' => 'Unauthorized'], 403);
         }
 
-        abort_unless($request->user()->shopper, 403, 'Only shoppers can manage product reviews.');
+        if (! $request->user()->shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
 
         $validated = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
@@ -99,7 +103,9 @@ class ReviewController extends Controller
             return response()->json(['errorMsg' => 'Unauthorized'], 403);
         }
 
-        abort_unless($request->user()->shopper, 403, 'Only shoppers can manage product reviews.');
+        if (! $request->user()->shopper) {
+            return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
 
         $review->delete();
         return response()->json(['successMsg' => 'Review deleted successfully']);
