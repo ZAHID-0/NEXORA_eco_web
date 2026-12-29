@@ -18,7 +18,8 @@ export function fetchBackendOrder(orderId: number): Promise<BackendOrder> {
 export function createBackendOrder(payload: {
   store_id: number;
   shipping_fee: number;
-  country: string;
+  address_id?: number;
+  country?: string;
   shipping_name?: string;
   shipping_street?: string;
   shipping_city?: string;

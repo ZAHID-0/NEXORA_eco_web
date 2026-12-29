@@ -146,24 +146,24 @@ function SellerProviderState({ children }: SellerProviderProps) {
         };
         setRealStore(mapped);
         setStoreVersion((v) => v + 1);
-        const [storeProducts, backendOrders, analytics, customerData] = await Promise.all([
+        const [productsResult, ordersResult, analyticsResult, customersResult] = await Promise.allSettled([
           fetchBackendStoreProducts(mine.Id_stores, true),
           fetchBackendOrders(),
-          fetchStoreAnalytics(mine.Id_stores).catch(() => null),
-          fetchStoreCustomers(mine.Id_stores).catch(() => null),
+          fetchStoreAnalytics(mine.Id_stores),
+          fetchStoreCustomers(mine.Id_stores),
         ]);
-        if (active) {
-          setRealProducts(storeProducts);
-          if (analytics) {
-            setRealStats(analytics);
-            setRealStore((current) => current.id === mapped.id
-              ? { ...current, followers: analytics.followers }
-              : current);
-          }
-          if (customerData) {
-            setRealCustomers(customerData.customers);
-          }
-          setRealOrders(backendOrders
+        if (!active) return;
+
+        if (productsResult.status === 'fulfilled') {
+          setRealProducts(productsResult.value);
+        } else {
+          showToast(productsResult.reason instanceof Error
+            ? productsResult.reason.message
+            : 'Could not load your store products.');
+        }
+
+        if (ordersResult.status === 'fulfilled') {
+          setRealOrders(ordersResult.value
             .filter((order) => Number(order.store_id ?? mine.Id_stores) === mine.Id_stores)
             .map((order) => ({
               id: String(order.id),
@@ -181,7 +181,9 @@ function SellerProviderState({ children }: SellerProviderProps) {
               items: (order.order_items ?? order.orderItems ?? []).map((item) => ({
                 productId: String(item.product_id),
                 name: item.variant?.product?.name
-                  ?? storeProducts.find((product) => product.id === String(item.product_id))?.name
+                  ?? (productsResult.status === 'fulfilled'
+                    ? productsResult.value.find((product) => product.id === String(item.product_id))?.name
+                    : undefined)
                   ?? `Product #${item.product_id}`,
                 qty: item.quantity,
                 price: Number(item.unit_price),
@@ -190,6 +192,29 @@ function SellerProviderState({ children }: SellerProviderProps) {
               shipping: Number(order.shipping_fee),
               total: Number(order.total),
             })));
+        } else {
+          showToast(ordersResult.reason instanceof Error
+            ? ordersResult.reason.message
+            : 'Could not load your store orders.');
+        }
+
+        if (analyticsResult.status === 'fulfilled') {
+          setRealStats(analyticsResult.value);
+          setRealStore((current) => current.id === mapped.id
+            ? { ...current, followers: analyticsResult.value.followers }
+            : current);
+        } else {
+          showToast(analyticsResult.reason instanceof Error
+            ? analyticsResult.reason.message
+            : 'Could not load store analytics.');
+        }
+
+        if (customersResult.status === 'fulfilled') {
+          setRealCustomers(customersResult.value.customers);
+        } else {
+          showToast(customersResult.reason instanceof Error
+            ? customersResult.reason.message
+            : 'Could not load store customers.');
         }
       })
       .catch(() => {
