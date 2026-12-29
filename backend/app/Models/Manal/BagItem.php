@@ -16,7 +16,15 @@ class BagItem extends Model
     protected $fillable = [
         'shopper_id',
         'product_variant_id',
+        'quantity',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+        ];
+    }
 
     public function shopper()
     {

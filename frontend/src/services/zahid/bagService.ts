@@ -24,6 +24,7 @@ interface BagItemResponse {
   id: number;
   shopper_id: number;
   product_variant_id: number;
+  quantity?: number;
   product_variant?: {
     option_name?: string | null;
     option_value?: string | null;
@@ -70,6 +71,10 @@ function mapBagItem(item: BagItemResponse): BackendBagItem {
     || !Number.isInteger(storeId)) {
     throw new ApiError(0, 'NEXORA returned an incomplete shopping bag. Please refresh and try again.', {}, 'invalid-response');
   }
+  const quantity = Number(item.quantity ?? 1);
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw new ApiError(0, 'NEXORA returned an invalid shopping bag quantity. Please refresh and try again.', {}, 'invalid-response');
+  }
 
   return {
     id: item.id,
@@ -88,7 +93,7 @@ function mapBagItem(item: BagItemResponse): BackendBagItem {
       store_id: storeId,
       store_name: product?.store?.name ?? 'Independent store',
     },
-    quantity: 1,
+    quantity,
   };
 }
 
@@ -97,9 +102,13 @@ export async function fetchBagItems(): Promise<BackendBagItem[]> {
   return (data.items ?? []).map(mapBagItem);
 }
 
-export async function addBagItem(productVariantId: string | number): Promise<BackendBagItem> {
+export async function addBagItem(
+  productVariantId: string | number,
+  quantity = 1,
+): Promise<BackendBagItem> {
   const parsedVariantId = Number(productVariantId);
-  if (!Number.isInteger(parsedVariantId) || parsedVariantId <= 0) {
+  if (!Number.isInteger(parsedVariantId) || parsedVariantId <= 0
+    || !Number.isInteger(quantity) || quantity < 1) {
     throw new Error('Select an available product option before adding it to your bag.');
   }
   const data = await apiRequest<{
@@ -108,9 +117,21 @@ export async function addBagItem(productVariantId: string | number): Promise<Bac
     method: 'POST',
     body: JSON.stringify({
       product_variant_id: parsedVariantId,
+      quantity,
     }),
   });
 
+  return mapBagItem(data.item);
+}
+
+export async function updateBagItemQuantity(bagItemId: number, quantity: number): Promise<BackendBagItem> {
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw new Error('Bag quantity must be at least one.');
+  }
+  const data = await apiRequest<{ item: BagItemResponse }>(`/api/bag/${bagItemId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ quantity }),
+  });
   return mapBagItem(data.item);
 }
 

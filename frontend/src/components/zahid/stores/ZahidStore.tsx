@@ -5,6 +5,9 @@ import { useMarketplace } from '../../../contexts/zahid/useMarketplace';
 import type { StoreCardProps, StoreLayoutProps } from '../../../types/zahid';
 
 export function StoreCard({ store, rank }: StoreCardProps) {
+  const { followerCountsByStoreId } = useMarketplace();
+  const followers = followerCountsByStoreId[store.id] ?? store.followers;
+
   return (
     <article className='marketplace-card bg-white rounded-lg overflow-hidden'>
       <Link to={`/store/${store.id}`} className="block transition hover:shadow-md">
@@ -21,7 +24,7 @@ export function StoreCard({ store, rank }: StoreCardProps) {
             </div>
             <div className='flex text-xs font-semibold text-gray-500 mt-2 gap-6'>
               <p className='flex items-center gap-1'><Eye size={13} />{store.visits} visits</p>
-              {store.followers !== undefined && <p>{store.followers} followers</p>}
+              {followers !== undefined && <p>{followers} followers</p>}
             </div>
           </div>
         </div>
@@ -31,8 +34,9 @@ export function StoreCard({ store, rank }: StoreCardProps) {
 }
 
 export function StoreLayout({ store }: StoreLayoutProps) {
-  const { followedStoreIds, toggleFollow } = useMarketplace();
+  const { followedStoreIds, followerCountsByStoreId, toggleFollow } = useMarketplace();
   const isFollowing = followedStoreIds.includes(store.id);
+  const followers = followerCountsByStoreId[store.id] ?? store.followers;
 
   return (
     <div className='shadow-gray-800 shadow-md rounded-xl overflow-hidden'>
@@ -70,7 +74,7 @@ export function StoreLayout({ store }: StoreLayoutProps) {
         <div className='flex gap-10 mt-3'>
           <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{store.city}</span><span className='text-[0.8rem] font-semibold'>City</span></h3>
           <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{store.visits}</span><span className='text-[0.8rem] font-semibold'>Visits</span></h3>
-          <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{store.followers === undefined ? '—' : store.followers + Number(isFollowing)}</span><span className='text-[0.8rem] font-semibold'>Followers</span></h3>
+          <h3 className='flex flex-col'><span className='font-bold text-gray-800'>{followers === undefined ? '—' : followers}</span><span className='text-[0.8rem] font-semibold'>Followers</span></h3>
           <h3 className='flex flex-col'><span className='font-bold text-gray-800'>Since {store.createdAt ? store.createdAt.slice(0, 4) : '2026'}</span><span className='text-[0.8rem] font-semibold'>On Nexora</span></h3>
         </div>
       </div>

@@ -1,21 +1,40 @@
-// Import useLocation to highlight the active tab and useNavigate to change routes
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-// Import DemoDataContext to get product categories dynamically
 import { useDemoData } from '../../../contexts/data/DemoDataContext';
+import { fetchBackendCategories, type BackendCategory } from '../../../services/manal/categoryService';
+import { notifyRequestError } from '../../../services/zahid/notifications';
+import { useAuthUser } from '../../../services/zahid/useAuthUser';
 
-// Horizontal navigation tabs bar below the header
 function NavTabs() {
-  // Read the current URL path and query string
   const location = useLocation();
-  // Hook used to navigate when a tab is clicked
   const navigate = useNavigate();
-  // Read products from DemoDataContext to extract category names
   const { products } = useDemoData();
+  const { isDemo } = useAuthUser();
+  const [backendCategories, setBackendCategories] = useState<BackendCategory[]>([]);
 
-  // Take up to 4 unique product categories
-  const categories = Array.from(new Set(products.map((product) => product.category))).slice(0, 4);
+  useEffect(() => {
+    if (isDemo) return undefined;
 
-  // Build the list of tabs: main links + category shortcuts
+    let active = true;
+    fetchBackendCategories()
+      .then((items) => {
+        if (active) {
+          setBackendCategories(items.filter((category) => (
+            category.category_type === 'product' || category.category_type === 'both'
+          )));
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) notifyRequestError(error, 'Product categories could not be loaded.');
+      });
+
+    return () => { active = false; };
+  }, [isDemo]);
+
+  const categories = isDemo
+    ? Array.from(new Set(products.map((product) => product.category).filter(Boolean)))
+    : backendCategories.map((category) => category.name);
+
   const tabs = [
     { label: 'Discover', path: '/' },
     { label: 'Shop all', path: '/shop' },
@@ -26,7 +45,6 @@ function NavTabs() {
     })),
   ];
 
-  // Check if a tab matches the current URL
   function isActive(path: string) {
     if (path === '/') return location.pathname === '/';
     if (path.includes('?')) {
@@ -44,7 +62,6 @@ function NavTabs() {
     <div className="border-t border-gray-100 bg-white">
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         <nav className="no-scrollbar flex items-center gap-8 overflow-x-auto py-2.5 text-xs sm:text-sm">
-          {/* Render each navigation tab button */}
           {tabs.map((tab) => {
             const active = isActive(tab.path);
             return (

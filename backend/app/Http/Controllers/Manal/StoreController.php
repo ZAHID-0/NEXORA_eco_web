@@ -15,6 +15,7 @@ class StoreController extends Controller
         return response()->json([
             'listOfStores' => Store::whereHas('seller', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->with(['seller.user:id,name,avatar_url', 'category'])
+                ->withCount('shoppersWhoFollow')
                 ->orderBy('Id_stores')
                 ->get(),
         ]);
@@ -23,13 +24,17 @@ class StoreController extends Controller
     public function index()
     {
         return response()->json([
-            'listOfStores' => Store::with(['seller.user:id,name,avatar_url', 'category'])->get(),
+            'listOfStores' => Store::with(['seller.user:id,name,avatar_url', 'category'])
+                ->withCount('shoppersWhoFollow')
+                ->get(),
         ]);
     }
 
     public function show($id)
     {
-        $selectedStore = Store::with(['seller.user:id,name,avatar_url', 'category'])->find($id);
+        $selectedStore = Store::with(['seller.user:id,name,avatar_url', 'category'])
+            ->withCount('shoppersWhoFollow')
+            ->find($id);
 
         if (!$selectedStore) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
@@ -82,7 +87,8 @@ class StoreController extends Controller
 
         return response()->json([
             'successMsg' => 'Store created successfully',
-            'store' => $store->load(['seller.user:id,name,avatar_url', 'category']),
+            'store' => $store->load(['seller.user:id,name,avatar_url', 'category'])
+                ->loadCount('shoppersWhoFollow'),
         ], 201);
     }
 
@@ -128,7 +134,8 @@ class StoreController extends Controller
         $store->save();
         return response()->json([
             'successMsg' => 'Store updated successfully',
-            'store' => $store->load(['seller.user:id,name,avatar_url', 'category']),
+            'store' => $store->load(['seller.user:id,name,avatar_url', 'category'])
+                ->loadCount('shoppersWhoFollow'),
         ]);
     }
 

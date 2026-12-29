@@ -125,12 +125,19 @@ export interface MarketplaceContextValue {
   reloadBag: () => Promise<void>;
   toggleFavorite: (productId: string) => Promise<boolean>;
   toggleFollow: (storeId: string) => Promise<boolean>;
+  followerCountsByStoreId: Record<string, number>;
   addToCart: (
     productId: string,
     quantity?: number,
     variant?: string,
     variantId?: string,
     variantName?: string,
+  ) => Promise<boolean>;
+  updateCartQuantity: (
+    productId: string,
+    quantity: number,
+    variant?: string,
+    variantId?: string,
   ) => Promise<boolean>;
   removeFromCart: (productId: string, variant?: string, variantId?: string) => Promise<boolean>;
   clearCart: () => Promise<boolean>;
@@ -204,6 +211,7 @@ export interface BackendStore {
   contact_phone?: string | null;
   free_shipping_threshold?: number | string | null;
   visit_count?: number;
+  shoppers_who_follow_count?: number;
   created_at?: string;
   category?: { Id_categories: number; name: string; category_type?: string } | null;
 }

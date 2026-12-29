@@ -15,6 +15,7 @@ export function mapBackendStoreToStore(raw: BackendStore): Store {
     logo: raw.logo_url || storeLogoPlaceholder,
     banner: raw.banner_url || storeBannerDefault,
     visits: raw.visit_count ?? 0,
+    followers: raw.shoppers_who_follow_count ?? 0,
     createdAt: raw.created_at ? raw.created_at.slice(0, 10) : undefined,
     shipping: shippingParts.length > 0 ? shippingParts.join(' · ') : undefined,
   };
