@@ -46,7 +46,6 @@ function ProductPage() {
   } | null>(null);
   const [backendReviews, setBackendReviews] = useState<BackendReview[]>([]);
   const [reviewsError, setReviewsError] = useState('');
-  const [reviewComment, setReviewComment] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewSubmitError, setReviewSubmitError] = useState(false);
   const [reviewEligibility, setReviewEligibility] = useState<{
@@ -97,7 +96,6 @@ function ProductPage() {
       .then((reviews) => {
         if (!active) return;
         setBackendReviews(reviews);
-        setReviewComment(reviews.find((review) => review.Id_USER === authUser?.id)?.comment ?? '');
         setReviewsError('');
       })
       .catch((error: unknown) => {
@@ -121,7 +119,6 @@ function ProductPage() {
           const items = order.order_items ?? order.orderItems ?? [];
           return Number(order.user_id) === userId
             && order.status === 'completed'
-            && order.payments?.some((payment) => payment.status === 'paid')
             && items.some((item) => item.product_id === Number(productId));
         });
         setReviewEligibility({ userId, productId, eligible });
@@ -249,7 +246,7 @@ function ProductPage() {
       return;
     }
     if (!canWriteReview) {
-      setRatingMessage('A review requires a completed, paid order for this product.');
+      setRatingMessage('A review is available after a completed order for this product.');
       setReviewSubmitError(true);
       return;
     }
@@ -257,10 +254,7 @@ function ProductPage() {
     setRatingMessage('');
     setReviewSubmitError(false);
     try {
-      const payload = {
-        rating,
-        comment: reviewComment.trim() || undefined,
-      };
+      const payload = { rating };
       if (userReview) {
         await updateBackendReview(userReview.Id_reviews, payload);
         setRatingMessage('Your review was updated.');
@@ -290,7 +284,6 @@ function ProductPage() {
     try {
       await deleteBackendReview(userReview.Id_reviews);
       setBackendReviews((current) => current.filter((review) => review.Id_reviews !== userReview.Id_reviews));
-      setReviewComment('');
       setRatingMessage('Your review was deleted.');
     } catch (error) {
       setRatingMessage(error instanceof Error ? error.message : 'Could not delete your review.');
@@ -341,20 +334,8 @@ function ProductPage() {
             <div className="rounded-xl border border-gray-200 bg-white p-4">
               {reviewsError && <p role="alert" className="mb-2 text-xs text-rose-600">{reviewsError}</p>}
               <p className="text-sm font-bold text-gray-900">
-                {userReview ? 'Your review' : 'Rate this product'}
+                {userReview ? 'Your star rating' : 'Rate this product'}
               </p>
-              <label className="mt-2 block text-xs font-medium text-gray-700">
-                Review (optional)
-                <textarea
-                  value={reviewComment}
-                  onChange={(event) => setReviewComment(event.target.value)}
-                  maxLength={2000}
-                  rows={3}
-                  disabled={reviewSaving || (!canWriteReview && Boolean(authUser))}
-                  className="mt-1 w-full resize-y rounded-lg border border-gray-200 p-2 text-sm outline-none focus:border-primary disabled:bg-gray-50"
-                  placeholder="Share your experience"
-                />
-              </label>
               <div className="mt-2">
                 <RatingStars
                   value={productRating.userRating ?? 0}
@@ -370,7 +351,7 @@ function ProductPage() {
                     ? 'Checking purchase eligibility...'
                     : currentReviewEligibilityError || (canWriteReview
                       ? 'Choose a rating to review this product.'
-                      : 'A review is available after a completed, paid order.'))}
+                      : 'A review is available after a completed order.'))}
               </p>
               {reviewSaving && <p role="status" className="mt-1 text-xs text-gray-500">Saving review...</p>}
               {userReview && (
@@ -393,12 +374,6 @@ function ProductPage() {
                 {backendReviews.map((review) => (
                   <li key={review.Id_reviews} className="py-3 first:pt-0 last:pb-0">
                     <RatingStars value={Number(review.rating)} />
-                    {review.comment && <p className="mt-1 text-sm text-gray-700">{review.comment}</p>}
-                    {review.created_at && (
-                      <p className="mt-1 text-[11px] text-gray-500">
-                        {new Date(review.created_at).toLocaleDateString()}
-                      </p>
-                    )}
                   </li>
                 ))}
               </ul>

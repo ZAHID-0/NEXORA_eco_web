@@ -16,7 +16,7 @@ export function fetchBackendReviews(productId: string | number): Promise<Backend
 
 export function createBackendReview(
   productId: string | number,
-  payload: { rating: number; comment?: string },
+  payload: { rating: number },
 ): Promise<{ review: BackendReview }> {
   return apiRequest<{ review: BackendReview }>(`/api/products/${productId}/reviews`, {
     method: 'POST',
@@ -26,7 +26,7 @@ export function createBackendReview(
 
 export function updateBackendReview(
   reviewId: number,
-  payload: { rating: number; comment?: string },
+  payload: { rating: number },
 ): Promise<{ review: BackendReview }> {
   return apiRequest<{ review: BackendReview }>(`/api/reviews/${reviewId}`, {
     method: 'PUT',
