@@ -1,14 +1,31 @@
 # NEXORA
 
-NEXORA is a multi-vendor marketplace frontend for discovering independent shops, browsing products, managing a shopping bag, and operating a seller storefront. The repository currently contains the React frontend and demo data; the `backend/` directory is empty and no database or API is connected yet.
+NEXORA is a multi-vendor marketplace with a React frontend and a Laravel backend backed by MySQL. The backend source of truth is in `backend/`; it contains the API, schema migrations, and seeders.
 
-## Project status
+## Database data for a fresh clone
 
-The application is a frontend prototype. Product and store listings come from local JSON files, while cart, saved-item, favorite, follow, and seller edits are held in React state. Sign-up and checkout display preview messages and do not save accounts, place orders, or process payments. Seller changes are not persisted across page reloads.
+Git contains the database structure and reproducible seed data, not the live contents of a developer's MySQL database. Each collaborator must configure their own local database and seed it after cloning.
 
-## Proposed database structure
+From the repository root, configure the MySQL settings in `backend/.env` (copy `backend/.env.example` first if needed), create the named database, then run:
 
-> **Status:** This is the recommended database design for a future backend, not an existing schema. The `backend/` directory is empty and no database migrations have been created. The types below are SQL-style and database-neutral; choose concrete types and constraints for the selected database.
+```powershell
+cd backend
+composer install
+php artisan key:generate
+php artisan migrate --seed
+```
+
+The default seeder creates the reference categories and sample marketplace data. It is intended for a local development database; review it before running against a shared or production database. If the schema is already migrated and only categories are missing, run:
+
+```powershell
+php artisan db:seed --class=CategorySeeder
+```
+
+`CategorySeeder` only inserts missing reference categories; it does not delete database records. Real accounts, orders, and other private records from one developer's local database are not transferred by `git pull`; use a separately secured, appropriately sanitized database export if those exact records must be shared. Do not commit `.env` files or private database dumps.
+
+## Initial database proposal (historical)
+
+> This section records an early conceptual proposal and is not the current database schema. For the implemented schema and behavior, use the migrations and seeders in `backend/database/`.
 
 The design covers accounts and addresses, stores and inventory, shopper lists, orders, and payment records. Each order belongs to one store, matching the seller-specific order data used by the frontend. A multi-store checkout can therefore create one order per store.
 
@@ -157,7 +174,7 @@ Order shipping columns are snapshots so an order retains its delivery details if
 
 ```text
 .
-├── backend/                         # Reserved for the future API and database
+├── backend/                         # Laravel API, migrations, and seeders
 ├── frontend/
 │   ├── public/                      # Static files served from the site root
 │   │   ├── images/
@@ -189,7 +206,7 @@ Order shipping columns are snapshots so an order retains its delivery details if
 │   │   │   ├── manal/              # Reserved for shopper/account context
 │   │   │   ├── oussama/            # SellerContext and sellerStore
 │   │   │   └── zahid/              # MarketplaceProvider, context, and hook
-│   │   ├── data/                   # Local demo data used instead of an API
+│   │   ├── data/                   # Demo and presentation data
 │   │   │   ├── manal/users.json
 │   │   │   ├── oussama/            # costumors.json, orders.json, stats.json
 │   │   │   └── zahid/              # catalog.ts, products.json, stores.json
@@ -220,11 +237,11 @@ Order shipping columns are snapshots so an order retains its delivery details if
 └── README.md
 ```
 
-Within `src/`, files are grouped by feature and contributor area: `manal` covers shopper accounts and checkout UI, `oussama` covers the seller portal, and `zahid` covers marketplace browsing. The corresponding `data/` and `types/` folders hold the prototype data and TypeScript contracts. `backend/` is currently empty; there is no API implementation.
+Within `src/`, files are grouped by feature and contributor area: `manal` covers shopper accounts and checkout UI, `oussama` covers the seller portal, and `zahid` covers marketplace browsing. The corresponding `data/` and `types/` folders hold sample data and TypeScript contracts. The `backend/` directory contains the implemented API and database setup.
 
 ## Pages and routes
 
-Routes are declared in `frontend/src/App.tsx`. These pages describe the current frontend experience; they use local demo data and are not connected to a live API.
+Routes are declared in `frontend/src/App.tsx`. The frontend uses the backend API for persisted marketplace and account workflows; local demo data remains available in preview experiences.
 
 ### Marketplace
 
