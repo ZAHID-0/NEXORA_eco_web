@@ -135,7 +135,9 @@ function DashboardContent() {
               Welcome back, {store.name || 'Seller'}
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {analyticsAvailable ? 'Here is how your shop is performing this month.' : 'Manage products and orders. Sales and audience analytics are not available.'}
+              {store.id
+                ? 'Here is how your shop is performing.'
+                : 'Complete your store setup to start selling on Nexora.'}
             </p>
           </div>
 
@@ -160,12 +162,30 @@ function DashboardContent() {
           </div>
         </div>
 
-        {analyticsAvailable ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {!store.id && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-900">
+            <div>
+              <p className="font-bold">Set up your store to start selling</p>
+              <p className="text-xs text-blue-800 mt-0.5">
+                Add your store name, city, and description in Store Settings so shoppers can discover your products.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => goToPage('settings')}
+              className="shrink-0 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark cursor-pointer"
+            >
+              Create store
+            </button>
+          </div>
+        )}
+
+        {analyticsAvailable && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Monthly Revenue"
+            title="Total Revenue"
             value={`${stats.kpis.revenue.value.toLocaleString()} Mad`}
             change={stats.kpis.revenue.change}
-            subtitle="Compared to last 30 days"
+            subtitle="From non-cancelled orders"
             icon={<DollarSign size={18} />}
           />
           <StatCard
@@ -179,7 +199,7 @@ function DashboardContent() {
             title="Store Visitors"
             value={stats.kpis.visitors.value.toLocaleString()}
             change={stats.kpis.visitors.change}
-            subtitle={`${store.followers} followers`}
+            subtitle={`${store.followers ?? 0} followers`}
             icon={<Eye size={18} />}
           />
           <StatCard
@@ -189,11 +209,7 @@ function DashboardContent() {
             subtitle={`${lowStockCount} low-stock product(s)`}
             icon={<TrendingUp size={18} />}
           />
-        </div> : (
-          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            Analytics such as revenue, visitor counts, and conversion are not provided by the available backend services. The order list below remains available.
-          </div>
-        )}
+        </div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {analyticsAvailable ? (

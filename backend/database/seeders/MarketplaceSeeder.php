@@ -2,17 +2,17 @@
 
 namespace Database\Seeders;
 
-use App\Models\Manal\Category;
-use App\Models\Manal\Seller;
-use App\Models\Manal\Store;
-use App\Models\Oussama\Address;
-use App\Models\Oussama\OrderItem;
-use App\Models\Oussama\Payment;
-use App\Models\Oussama\Product;
-use App\Models\Oussama\ProductVariant;
-use App\Models\Zahid\Order;
-use App\Models\Zahid\Shopper;
-use App\Models\Zahid\User;
+use App\Models\Category;
+use App\Models\Seller;
+use App\Models\Store;
+use App\Models\Address;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Order;
+use App\Models\Shopper;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 

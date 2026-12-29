@@ -163,10 +163,16 @@ function StatisticsContent() {
 
           <div className="seller-card p-5 flex flex-col justify-between">
             <div>
-              <h2 className="text-base font-bold text-gray-900">Traffic Sources</h2>
-              <p className="text-xs text-gray-500">Where shoppers discover your store</p>
+              <h2 className="text-base font-bold text-gray-900">Order Status</h2>
+              <p className="text-xs text-gray-500">Breakdown of orders by status</p>
             </div>
 
+            {stats.trafficSources.length === 0 ? (
+              <div className="my-auto py-12 text-center text-xs text-gray-500">
+                No orders yet to visualize.
+              </div>
+            ) : (
+            <>
             <div className="h-48 w-full my-2">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -217,6 +223,8 @@ function StatisticsContent() {
                 </div>
               ))}
             </div>
+            </>
+            )}
           </div>
         </div>
 
