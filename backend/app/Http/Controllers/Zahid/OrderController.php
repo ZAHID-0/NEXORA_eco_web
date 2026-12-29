@@ -31,6 +31,8 @@ class OrderController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless($request->user()->shopper, 403, 'Only shoppers can place orders.');
+
         $validated = $request->validate([
             'store_id' => ['required', 'integer', 'exists:stores,Id_stores'],
             'items' => ['required', 'array', 'min:1'],
@@ -57,7 +59,9 @@ class OrderController extends Controller
                     ->lockForUpdate()
                     ->find($inputItem['product_variant_id']);
 
-                if (! $variant || (int) $variant->product->Id_stores !== (int) $store->Id_stores) {
+                if (! $variant
+                    || $variant->product->status !== 'active'
+                    || (int) $variant->product->Id_stores !== (int) $store->Id_stores) {
                     throw ValidationException::withMessages([
                         'items' => ['Every item must belong to the selected store.'],
                     ]);
@@ -74,7 +78,8 @@ class OrderController extends Controller
                 $lineTotal = round($unitPrice * $quantity, 2);
                 $subtotal += $lineTotal;
                 $preparedItems[] = [
-                    'variant' => $variant,
+                    'variant_id' => $variant->id,
+                    'product_id' => $variant->product_id,
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'total' => $lineTotal,
@@ -97,17 +102,17 @@ class OrderController extends Controller
             ]);
 
             foreach ($preparedItems as $preparedItem) {
-                $variant = $preparedItem['variant'];
                 OrderItem::create([
                     'order_id' => $order->id,
-                    'product_id' => $variant->product_id,
-                    'product_variant_id' => $variant->id,
+                    'product_id' => $preparedItem['product_id'],
+                    'product_variant_id' => $preparedItem['variant_id'],
                     'quantity' => $preparedItem['quantity'],
                     'unit_price' => $preparedItem['unit_price'],
                     'total' => $preparedItem['total'],
                 ]);
-                $variant->stock -= $preparedItem['quantity'];
-                $variant->save();
+                ProductVariant::query()
+                    ->whereKey($preparedItem['variant_id'])
+                    ->decrement('stock', $preparedItem['quantity']);
             }
 
             if ($request->boolean('clear_bag', true)) {
@@ -122,7 +127,13 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order)
     {
-        if ((int) $order->user_id !== (int) $request->user()->id) {
+        $isPurchaser = (int) $order->user_id === (int) $request->user()->id;
+        $isStoreOwner = DB::table('store_owners')
+            ->where('Id_stores', $order->store_id)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+
+        if (! $isPurchaser && ! $isStoreOwner) {
             abort(403);
         }
 
@@ -131,23 +142,69 @@ class OrderController extends Controller
 
     public function updateStatus(Request $request, Order $order)
     {
-        $isOwner = (int) $order->user_id === (int) $request->user()->id;
-        $isStoreOwner = DB::table('store_owners')
-            ->where('Id_stores', $order->store_id)
-            ->where('user_id', $request->user()->id)
-            ->exists();
-
-        if (! $isOwner && ! $isStoreOwner) {
-            return response()->json(['errorMsg' => 'Forbidden'], 403);
-        }
-
         $validated = $request->validate([
             'status' => ['required', 'string', 'in:processing,shipped,completed,cancelled'],
         ]);
 
-        $order->status = $validated['status'];
-        $order->save();
+        $result = DB::transaction(function () use ($request, $order, $validated) {
+            $lockedOrder = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+            $userId = (int) $request->user()->id;
+            $isPurchaser = (int) $lockedOrder->user_id === $userId;
+            $isStoreOwner = DB::table('store_owners')
+                ->where('Id_stores', $lockedOrder->store_id)
+                ->where('user_id', $userId)
+                ->exists();
+            $nextStatus = $validated['status'];
 
-        return $order;
+            if (! $isPurchaser && ! $isStoreOwner) {
+                return response()->json(['errorMsg' => 'Forbidden'], 403);
+            }
+
+            if ($nextStatus === $lockedOrder->status) {
+                return $lockedOrder->load(['store', 'orderItems.variant.product', 'payments']);
+            }
+
+            if ($nextStatus === 'cancelled') {
+                if ($lockedOrder->status !== 'processing') {
+                    return response()->json([
+                        'errorMsg' => 'Only processing orders can be cancelled.',
+                    ], 422);
+                }
+
+                foreach ($lockedOrder->orderItems as $orderItem) {
+                    $variant = ProductVariant::query()
+                        ->lockForUpdate()
+                        ->findOrFail($orderItem->product_variant_id);
+                    $variant->stock += (int) $orderItem->quantity;
+                    $variant->save();
+                }
+            } else {
+                if (! $isStoreOwner) {
+                    return response()->json(['errorMsg' => 'Forbidden'], 403);
+                }
+
+                $allowedNextStatuses = [
+                    'processing' => ['shipped'],
+                    'shipped' => ['completed'],
+                    'completed' => [],
+                    'cancelled' => [],
+                ];
+
+                if (! in_array($nextStatus, $allowedNextStatuses[$lockedOrder->status] ?? [], true)) {
+                    return response()->json([
+                        'errorMsg' => 'Invalid order status transition.',
+                    ], 422);
+                }
+            }
+
+            $lockedOrder->status = $nextStatus;
+            $lockedOrder->save();
+
+            return $lockedOrder->load(['store', 'orderItems.variant.product', 'payments']);
+        });
+
+        return $result;
     }
 }

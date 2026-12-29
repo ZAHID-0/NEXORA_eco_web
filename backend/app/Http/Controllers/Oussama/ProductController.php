@@ -9,19 +9,21 @@ use App\Models\Oussama\Product;
 use App\Models\Oussama\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $products = Product::with(['variants', 'category', 'store'])
+        $products = $this->visibleProducts($request)
+            ->with(['variants', 'category', 'store'])
             ->latest()
             ->get();
 
         return response()->json(['listOfProducts' => $products]);
     }
 
-    public function indexByStore($store)
+    public function indexByStore(Request $request, $store)
     {
         $selectedStore = Store::find($store);
 
@@ -29,7 +31,8 @@ class ProductController extends Controller
             return response()->json(['errorMsg' => 'Store not found'], 404);
         }
 
-        $products = Product::with(['variants', 'category', 'store'])
+        $products = $this->visibleProducts($request)
+            ->with(['variants', 'category', 'store'])
             ->where('Id_stores', $selectedStore->Id_stores)
             ->latest()
             ->get();
@@ -37,9 +40,11 @@ class ProductController extends Controller
         return response()->json(['listOfProducts' => $products]);
     }
 
-    public function show($product)
+    public function show(Request $request, $product)
     {
-        $selectedProduct = Product::with(['variants', 'category', 'store'])->find($product);
+        $selectedProduct = $this->visibleProducts($request)
+            ->with(['variants', 'category', 'store'])
+            ->find($product);
 
         if (!$selectedProduct) {
             return response()->json(['errorMsg' => 'Product not found'], 404);
@@ -73,13 +78,14 @@ class ProductController extends Controller
             'stock' => 'required|integer|min:0',
             'label' => 'nullable|string|max:255',
             'status' => 'nullable|in:active,draft',
-            'colors' => 'nullable|array',
-            'colors.*' => 'string|max:100',
+            'colors' => 'required|array|min:1',
+            'colors.*' => 'required|string|max:100',
             'image' => 'nullable|string',
         ]);
 
         $price = $validated['price'];
         $oldPrice = $validated['oldPrice'] ?? null;
+        $colors = $this->normalizeColors($validated['colors']);
 
         if ($oldPrice !== null && $oldPrice <= $price) {
             return response()->json([
@@ -90,40 +96,38 @@ class ProductController extends Controller
         $categoryId = null;
         if (! empty($validated['category'])) {
             $category = Category::where('name', $validated['category'])->first();
-            if ($category) {
-                $categoryId = $category->Id_categories;
+            if (! $category) {
+                throw ValidationException::withMessages([
+                    'category' => ['Select an existing product category.'],
+                ]);
             }
+            $categoryId = $category->Id_categories;
         }
 
-        $item = Product::create([
-            'Id_stores' => $selectedStore->Id_stores,
-            'Id_categories' => $categoryId,
-            'name' => trim($validated['name']),
-            'description' => $validated['description'] ?? null,
-            'price' => $price,
-            'old_price' => $oldPrice,
-            'stock' => $validated['stock'],
-            'label' => $validated['label'] ?? null,
-            'status' => $validated['status'] ?? 'active',
-            'image_url' => $validated['image'] ?? null,
-        ]);
+        $item = DB::transaction(function () use ($selectedStore, $validated, $categoryId, $colors, $price, $oldPrice) {
+            $item = Product::create([
+                'Id_stores' => $selectedStore->Id_stores,
+                'Id_categories' => $categoryId,
+                'name' => trim($validated['name']),
+                'description' => $validated['description'] ?? null,
+                'price' => $price,
+                'old_price' => $oldPrice,
+                'stock' => $validated['stock'],
+                'label' => $validated['label'] ?? null,
+                'status' => $validated['status'] ?? 'active',
+                'image_url' => $validated['image'] ?? null,
+            ]);
 
-        $colors = $validated['colors'] ?? [];
-        if (is_array($colors)) {
             foreach ($colors as $color) {
-                $trimmedColor = trim($color);
-                if ($trimmedColor !== '') {
-                    ProductVariant::create([
-                        'product_id' => $item->id,
-                        'option_name' => 'color',
-                        'option_value' => $trimmedColor,
-                        'stock' => (int) $item->stock,
-                    ]);
-                }
+                $item->variants()->create([
+                    'option_name' => 'color',
+                    'option_value' => $color,
+                    'stock' => (int) $item->stock,
+                ]);
             }
-        }
 
-        $item->load(['variants', 'category']);
+            return $item->load(['variants', 'category']);
+        });
 
         return response()->json([
             'successMsg' => 'Product created successfully',
@@ -164,66 +168,120 @@ class ProductController extends Controller
             'stock' => 'sometimes|required|integer|min:0',
             'label' => 'sometimes|nullable|string|max:255',
             'status' => 'sometimes|required|in:active,draft',
-            'colors' => 'sometimes|nullable|array',
-            'colors.*' => 'string|max:100',
+            'colors' => 'sometimes|required|array|min:1',
+            'colors.*' => 'required|string|max:100',
             'image' => 'sometimes|nullable|string',
         ]);
 
-        $newPrice = array_key_exists('price', $validated) ? $validated['price'] : $item->price;
-        $newOldPrice = array_key_exists('oldPrice', $validated) ? $validated['oldPrice'] : $item->old_price;
-
-        if ($newOldPrice !== null && $newOldPrice <= $newPrice) {
-            return response()->json([
-                'errorMsg' => 'Compare-at price should be higher than the selling price.',
-            ], 422);
-        }
+        $colors = array_key_exists('colors', $validated)
+            ? $this->normalizeColors($validated['colors'])
+            : null;
+        $categoryId = null;
 
         if (array_key_exists('category', $validated)) {
-            $categoryId = null;
             if (! empty($validated['category'])) {
                 $category = Category::where('name', $validated['category'])->first();
-                if ($category) {
-                    $categoryId = $category->Id_categories;
+                if (! $category) {
+                    throw ValidationException::withMessages([
+                        'category' => ['Select an existing product category.'],
+                    ]);
+                }
+                $categoryId = $category->Id_categories;
+            }
+        }
+
+        $result = DB::transaction(function () use ($selectedStore, $product, $validated, $colors, $categoryId) {
+            $item = Product::where('id', $product)
+                ->where('Id_stores', $selectedStore->Id_stores)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $item) {
+                return response()->json(['errorMsg' => 'Product not found'], 404);
+            }
+
+            $variants = $item->variants()->lockForUpdate()->get();
+            $removedVariants = $colors === null
+                ? collect()
+                : $variants->filter(static fn (ProductVariant $variant) =>
+                    $variant->option_name === 'color'
+                    && ! in_array(strtolower($variant->option_value), array_map('strtolower', $colors), true)
+                );
+
+            foreach ($removedVariants as $variant) {
+                if ($variant->bagItems()->exists() || $variant->orderItems()->exists()) {
+                    return response()->json([
+                        'errorMsg' => 'A product option saved in a bag or order cannot be removed.',
+                    ], 409);
                 }
             }
-            $item->Id_categories = $categoryId;
-        }
-        $item->fill([
-            'name' => isset($validated['name']) ? trim($validated['name']) : $item->name,
-            'description' => array_key_exists('description', $validated) ? $validated['description'] : $item->description,
-            'price' => array_key_exists('price', $validated) ? $validated['price'] : $item->price,
-            'old_price' => array_key_exists('oldPrice', $validated) ? $validated['oldPrice'] : $item->old_price,
-            'stock' => array_key_exists('stock', $validated) ? $validated['stock'] : $item->stock,
-            'label' => array_key_exists('label', $validated) ? $validated['label'] : $item->label,
-            'status' => array_key_exists('status', $validated) ? $validated['status'] : $item->status,
-            'image_url' => array_key_exists('image', $validated) ? $validated['image'] : $item->image_url,
-        ]);
 
-        $item->save();
+            $newPrice = $validated['price'] ?? $item->price;
+            $newOldPrice = array_key_exists('oldPrice', $validated) ? $validated['oldPrice'] : $item->old_price;
+            if ($newOldPrice !== null && $newOldPrice <= $newPrice) {
+                return response()->json([
+                    'errorMsg' => 'Compare-at price should be higher than the selling price.',
+                ], 422);
+            }
 
-        if (array_key_exists('colors', $validated)) {
-            ProductVariant::where('product_id', $item->id)->delete();
-            $colors = $validated['colors'] ?? [];
-            if (is_array($colors)) {
-                foreach ($colors as $color) {
-                    $trimmedColor = trim($color);
-                    if ($trimmedColor !== '') {
-                        ProductVariant::create([
-                            'product_id' => $item->id,
-                            'option_name' => 'color',
-                            'option_value' => $trimmedColor,
-                            'stock' => (int) $item->stock,
-                        ]);
+            if (array_key_exists('category', $validated)) {
+                $item->Id_categories = $categoryId;
+            }
+            $item->fill([
+                'name' => isset($validated['name']) ? trim($validated['name']) : $item->name,
+                'description' => array_key_exists('description', $validated) ? $validated['description'] : $item->description,
+                'price' => $newPrice,
+                'old_price' => $newOldPrice,
+                'stock' => $validated['stock'] ?? $item->stock,
+                'label' => array_key_exists('label', $validated) ? $validated['label'] : $item->label,
+                'status' => $validated['status'] ?? $item->status,
+                'image_url' => array_key_exists('image', $validated) ? $validated['image'] : $item->image_url,
+            ]);
+            $item->save();
+
+            if ($colors !== null || array_key_exists('stock', $validated)) {
+                $colorsToKeep = $colors ?? $variants
+                    ->where('option_name', 'color')
+                    ->pluck('option_value')
+                    ->all();
+                $existingByColor = $variants
+                    ->where('option_name', 'color')
+                    ->keyBy(static fn (ProductVariant $variant) => strtolower($variant->option_value));
+                $stock = (int) ($validated['stock'] ?? $item->stock);
+
+                foreach ($colorsToKeep as $color) {
+                    $key = strtolower($color);
+                    $variant = $existingByColor->get($key);
+                    if ($variant) {
+                        if (array_key_exists('stock', $validated)) {
+                            $variant->stock = $stock;
+                            $variant->save();
+                        }
+                        continue;
                     }
+
+                    $item->variants()->create([
+                        'option_name' => 'color',
+                        'option_value' => $color,
+                        'stock' => $stock,
+                    ]);
+                }
+
+                foreach ($removedVariants as $variant) {
+                    $variant->delete();
                 }
             }
-        }
 
-        $item->load(['variants', 'category']);
+            return $item->load(['variants', 'category']);
+        });
+
+        if ($result instanceof \Illuminate\Http\JsonResponse) {
+            return $result;
+        }
 
         return response()->json([
             'successMsg' => 'Product updated successfully',
-            'product' => $item,
+            'product' => $result,
         ]);
     }
 
@@ -249,6 +307,19 @@ class ProductController extends Controller
 
         if (!$item) {
             return response()->json(['errorMsg' => 'Product not found'], 404);
+        }
+
+        $hasSavedBagItems = ProductVariant::where('product_id', $item->id)
+            ->whereHas('bagItems')
+            ->exists();
+        $hasOrderHistory = ProductVariant::where('product_id', $item->id)
+            ->whereHas('orderItems')
+            ->exists();
+
+        if ($hasSavedBagItems || $hasOrderHistory) {
+            return response()->json([
+                'errorMsg' => 'Products with saved bag items or order history cannot be deleted.',
+            ], 409);
         }
 
         $item->delete();
@@ -283,5 +354,41 @@ class ProductController extends Controller
             'successMsg' => 'Variant stock updated successfully',
             'variant' => $selectedVariant,
         ]);
+    }
+
+    private function visibleProducts(Request $request)
+    {
+        $ownedStoreIds = $request->user()
+            ? DB::table('store_owners')->where('user_id', $request->user()->id)->pluck('Id_stores')
+            : collect();
+
+        return Product::query()->where(function ($query) use ($ownedStoreIds) {
+            $query->where('status', 'active');
+            if ($ownedStoreIds->isNotEmpty()) {
+                $query->orWhereIn('Id_stores', $ownedStoreIds);
+            }
+        });
+    }
+
+    private function normalizeColors(array $colors): array
+    {
+        $normalized = [];
+        $seen = [];
+
+        foreach ($colors as $color) {
+            $value = trim($color);
+            $key = strtolower($value);
+
+            if ($value === '' || isset($seen[$key])) {
+                throw ValidationException::withMessages([
+                    'colors' => ['Product options must be non-empty and unique.'],
+                ]);
+            }
+
+            $seen[$key] = true;
+            $normalized[] = $value;
+        }
+
+        return $normalized;
     }
 }

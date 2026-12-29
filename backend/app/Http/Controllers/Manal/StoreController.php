@@ -12,13 +12,13 @@ class StoreController extends Controller
     public function index()
     {
         return response()->json([
-            'listOfStores' => Store::with('seller.user')->get(),
+            'listOfStores' => Store::with(['seller.user:id,name,avatar_url'])->get(),
         ]);
     }
 
-    public function show(Request $request)
+    public function show($id)
     {
-        $selectedStore = Store::with('seller.user')->find($request->id);
+        $selectedStore = Store::with(['seller.user:id,name,avatar_url'])->find($id);
 
         if (!$selectedStore) {
             return response()->json(['errorMsg' => 'Store not found'], 404);
@@ -58,7 +58,10 @@ class StoreController extends Controller
             );
         }
 
-        return response()->json(['successMsg' => 'Store created successfully', 'store' => $store->load('seller.user')], 201);
+        return response()->json([
+            'successMsg' => 'Store created successfully',
+            'store' => $store->load(['seller.user:id,name,avatar_url']),
+        ], 201);
     }
 
     public function update(Request $request, $id)
@@ -94,7 +97,10 @@ class StoreController extends Controller
 
         $store->fill($validated);
         $store->save();
-        return response()->json(['successMsg' => 'Store updated successfully', 'store' => $store]);
+        return response()->json([
+            'successMsg' => 'Store updated successfully',
+            'store' => $store->load(['seller.user:id,name,avatar_url']),
+        ]);
     }
 
     public function destroy(Request $request, $id)
@@ -111,6 +117,12 @@ class StoreController extends Controller
             ->exists();
         if (! $isOwner) {
             return response()->json(['errorMsg' => 'Forbidden'], 403);
+        }
+
+        if ($store->orders()->exists() || $store->products()->exists()) {
+            return response()->json([
+                'errorMsg' => 'A store with products or order history cannot be deleted.',
+            ], 409);
         }
 
         $store->delete();

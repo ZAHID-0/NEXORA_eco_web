@@ -7,6 +7,7 @@ use App\Models\Manal\Seller;
 use App\Models\Zahid\Shopper;
 use App\Models\Zahid\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -24,26 +25,28 @@ class AuthController extends Controller
         ]);
 
         $role = $validated['role'] ?? 'shopper';
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-            'phone' => $validated['phone'] ?? null,
-            'avatar_url' => $validated['avatar_url'] ?? null,
-        ]);
+        return DB::transaction(function () use ($validated, $role) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'phone' => $validated['phone'] ?? null,
+                'avatar_url' => $validated['avatar_url'] ?? null,
+            ]);
 
-        if ($role === 'seller') {
-            Seller::create(['user_id' => $user->id]);
-        } else {
-            Shopper::create(['user_id' => $user->id]);
-        }
+            if ($role === 'seller') {
+                Seller::create(['user_id' => $user->id]);
+            } else {
+                Shopper::create(['user_id' => $user->id]);
+            }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+            $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
-            'user' => array_merge($user->toArray(), ['role' => $role]),
-            'token' => $token,
-        ], 201);
+            return response()->json([
+                'user' => array_merge($user->toArray(), ['role' => $role]),
+                'token' => $token,
+            ], 201);
+        });
     }
 
     public function login(Request $request)
@@ -55,7 +58,7 @@ class AuthController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if ($user && Hash::check($validated['password'], $user->password)) {
+        if ($user && $user->is_active && Hash::check($validated['password'], $user->password)) {
             $role = $user->seller()->exists() ? 'seller' : 'shopper';
             $token = $user->createToken('auth_token')->plainTextToken;
 

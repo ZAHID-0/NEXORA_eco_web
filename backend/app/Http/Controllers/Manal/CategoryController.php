@@ -13,10 +13,9 @@ class CategoryController extends Controller
         return response()->json(['listOfCategories' => Category::all()]);
     }
 
-    public function show(Request $request)
+    public function show($id)
     {
-        $idCategory = $request->id;
-        $selectedCategory = Category::find($idCategory);
+        $selectedCategory = Category::find($id);
 
         if (!$selectedCategory) {
             return response()->json(['errorMsg' => 'Category not found'], 404);

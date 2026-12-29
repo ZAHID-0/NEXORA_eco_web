@@ -37,7 +37,7 @@ export function mapBackendProduct(raw: BackendProduct): SellerProduct {
     id: String(raw.id),
     storeId: String(raw.Id_stores),
     name: raw.name,
-    category: raw.category?.name ?? 'General',
+    category: raw.category?.name ?? '',
     price: Number(raw.price),
     oldPrice: raw.old_price !== null && raw.old_price !== undefined ? Number(raw.old_price) : null,
     colors,
